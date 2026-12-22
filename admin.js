@@ -76,6 +76,15 @@
     let list;
     try { list = await api("admin_list", { p_token: token() }); }
     catch (e) { sessionStorage.removeItem(TK); return login(e.message); }
+    // Rent a Car ruhet në tabela të veçanta, por shfaqet në të njëjtën listë (me shenjën "Rent a Car").
+    if (!DEMO) {
+      try {
+        const rent = await api("rent_admin_list", { p_token: token() });
+        list = list.concat(rent.map(b => { const bk = b.bookings || [], n = s => bk.filter(x => x.status === s).length;
+          return { ...b, rent: true, services: (b.cars || []).map(c => c.name), total: bk.length, pending: n("pending"), done: n("approved"), cancelled: n("cancelled") }; }))
+          .sort((a, z) => String(z.created || "").localeCompare(String(a.created || "")));
+      } catch (e) {}
+    }
     let convs = []; try { convs = await api("admin_support_summary", { p_token: token() }); } catch (e) {}
     const unreadMsgs = convs.reduce((n, c) => n + (+c.unread || 0), 0);
     let thread = []; if (openChat) { try { thread = await api("admin_support_thread", { p_token: token(), p_slug: openChat }); } catch (e) { openChat = null; } }
@@ -95,24 +104,26 @@
       <nav class="jump">${[["all", "Të gjitha"], ["pending", "Presin"], ["active", "Aktive"], ["expired", "Skaduara"], ["blocked", "Të ndalura"]].map(([k, t]) => `<button type="button" class="chip" data-filter="${k}" aria-pressed="${filter === k}">${t}</button>`).join("")}</nav>
       <input id="q" type="search" placeholder="Kërko me emër ose numër" value="${esc(search)}">
       <div id="list"></div>
+      <a class="btn alt" href="rent/admin.html">Mesazhet e Rent a Car →</a>
       <button type="button" class="btn alt" id="out">Dil</button></div></main>`;
 
     function draw() {
       const q = search.toLowerCase();
       const shown = list.filter(b => (filter === "all" || state(b) === filter) && (b.name + " " + b.phone).toLowerCase().includes(q));
       $("list").innerHTML = shown.length ? shown.map(b => {
-        const st = state(b), s = esc(b.slug);
-        return `<section class="card ${BADGE[st]}"><div class="head"><h2>${esc(b.name)}</h2><em class="badge">${LABEL[st]}</em></div>
+        const st = state(b), s = esc(b.slug), k = b.rent ? "rent" : "";
+        return `<section class="card ${BADGE[st]}"><div class="head"><h2>${esc(b.name)}${b.rent ? ` <small>🚗 Rent a Car</small>` : ""}</h2><em class="badge">${LABEL[st]}</em></div>
           <p class="hint">${esc(b.phone)} · ${esc(b.country)}${b.created ? " · regjistruar " + esc(b.created) : ""}<br>
           Abonimi deri: <strong>${esc(b.active_until || "pa afat (demo)")}</strong></p>
-          <p class="hint">Shërbime: ${b.services.length ? b.services.map(esc).join(", ") : "asnjë"}<br>
+          ${b.rent && b.reset_code ? `<p class="hint">🔑 Kodi për fjalëkalim të ri: <strong>${esc(b.reset_code)}</strong></p>` : ""}
+          <p class="hint">${b.rent ? "Makina" : "Shërbime"}: ${b.services.length ? b.services.map(esc).join(", ") : "asnjë"}<br>
           Rezervime: <strong>${+b.total}</strong> · në pritje ${+b.pending} · aprovuar ${+b.done} · anuluar ${+b.cancelled}</p>
-          <div class="acts">${!b.approved && !b.blocked ? `<button type="button" class="chip ok" data-act="approve" data-s="${s}">Mirato</button>` : ""}
-          ${b.blocked ? `<button type="button" class="chip ok" data-act="unblock" data-s="${s}">Zhblloko</button>` : `<button type="button" class="chip no" data-act="block" data-s="${s}">Ndalo</button>`}
-          <button type="button" class="chip" data-act="month" data-s="${s}">+1 muaj (pagoi)</button>
+          <div class="acts">${!b.approved && !b.blocked ? `<button type="button" class="chip ok" data-act="approve" data-s="${s}" data-k="${k}">Mirato</button>` : ""}
+          ${b.blocked ? `<button type="button" class="chip ok" data-act="unblock" data-s="${s}" data-k="${k}">Zhblloko</button>` : `<button type="button" class="chip no" data-act="block" data-s="${s}" data-k="${k}">Ndalo</button>`}
+          <button type="button" class="chip" data-act="month" data-s="${s}" data-k="${k}">+1 muaj (pagoi)</button>
           <a class="chip" target="_blank" rel="noopener" href="${esc(waLink(b))}">Njofto në WhatsApp</a>
-          <a class="chip" target="_blank" href="index.html?b=${encodeURIComponent(b.slug)}">Hape faqen</a></div>
-          <div class="del-zone"><button type="button" class="btn-del" data-del="${s}">Fshije biznesin</button></div></section>`;
+          <a class="chip" target="_blank" href="${b.rent ? "rent/index.html?c=" : "index.html?b="}${encodeURIComponent(b.slug)}">Hape faqen</a></div>
+          <div class="del-zone"><button type="button" class="btn-del" data-del="${s}" data-k="${k}">Fshije biznesin</button></div></section>`;
       }).join("") : `<p class="hint center">Asnjë biznes këtu.</p>`;
     }
     draw();
@@ -131,11 +142,11 @@
       const el = e.target.closest("button"); if (!el) return;
       if (el.dataset.chat) { openChat = el.dataset.chat; return render(); }
       if (el.dataset.filter) { filter = el.dataset.filter; return render(); }
-      if (el.dataset.del) { const bz = list.find(x => x.slug === el.dataset.del); if (bz) askDelete(bz, bz.total, "admin_delete_business"); return; }
+      if (el.dataset.del) { const bz = list.find(x => x.slug === el.dataset.del && !!x.rent === (el.dataset.k === "rent")); if (bz) askDelete(bz, bz.total, bz.rent ? "rent_admin_delete_business" : "admin_delete_business"); return; }
       if (!el.dataset.act) return;
       const ask = { block: "Ta ndaloj këtë biznes? Klientët s'do të mund të rezervojnë.", month: "Ta zgjat abonimin me 1 muaj?" }[el.dataset.act];
       if (ask && !confirm(ask)) return;
-      try { await api("admin_action", { p_token: token(), p_slug: el.dataset.s, p_action: el.dataset.act }); const y = scrollY; await render(); scrollTo(0, y); }
+      try { await api(el.dataset.k === "rent" ? "rent_admin_action" : "admin_action", { p_token: token(), p_slug: el.dataset.s, p_action: el.dataset.act }); const y = scrollY; await render(); scrollTo(0, y); }
       catch (x) { alert(x.message); }
     };
     $("out").onclick = () => { sessionStorage.removeItem(TK); login(); };

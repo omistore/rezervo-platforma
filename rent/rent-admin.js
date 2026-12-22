@@ -5,7 +5,7 @@
   const app = document.getElementById("app");
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const TK = "rez_rent_admin_token", api = window.rentApi, token = () => sessionStorage.getItem(TK);
+  const TK = "rez_admin", api = window.rentApi, token = () => sessionStorage.getItem(TK);
   const iso = d => d.toLocaleDateString("sv");
   const today = () => iso(new Date());
   const addDays = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return iso(d); };
@@ -114,6 +114,7 @@
       <section class="card" role="status"><h2>Njoftime</h2>${news.length ? news.map(x => `<p class="hint"><strong>${x[0]}</strong> ${x[1]}</p>`).join("") : `<p class="hint">Asgjë e re.</p>`}</section>
       <nav class="jump">${[["all", "Të gjitha"], ["pending", "Presin"], ["active", "Aktive"], ["expired", "Skaduara"], ["blocked", "Të ndalura"]].map(([k, t]) => `<button type="button" class="chip" data-filter="${k}" aria-pressed="${filter === k}">${t}</button>`).join("")}</nav>
       <input id="q" type="search" placeholder="Kërko me emër ose numër" value="${esc(search)}"><div id="list"></div>
+      <a class="btn alt" href="../admin.html">← Admin Rezervation (saloni, berber…)</a>
       <button type="button" class="btn alt" id="out">Dil</button></div></main>`;
 
     const draw = () => {
