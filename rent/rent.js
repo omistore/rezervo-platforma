@@ -180,7 +180,7 @@
   async function panel() {
     const tok = () => localStorage.getItem(TKEY), PH = {};
     if (!tok()) return auth();
-    let page = sessionStorage.getItem("rent_page") || "today", chatUnread = 0, chatTimer = 0;
+    let page = sessionStorage.getItem("rent_page") || "today", chatUnread = 0, chatTimer = 0, calSel = todayS();
     const refresh = async () => { STORE = await api("rent_owner_data", { p_token: tok() }); STORE.cars.forEach(c => { c.price = +c.price; if (PH[c.id]) c.photos = PH[c.id]; }); CUR_SLUG = STORE.slug; };
     const render = async () => {
       if (page === "cars" && STORE.cars.some(c => (c.photos || []).length < c.nphotos)) {
@@ -204,11 +204,20 @@
       const sorted = db.bookings.slice().sort((a, b) => a.from.localeCompare(b.from));
       const calendar = () => {
         const N = 21, days = [...Array(N)].map((_, i) => addDays(todayS(), i));
-        return `<div style="overflow-x:auto"><table class="rent-cal"><thead><tr><th></th>${days.map(d => `<th>${+d.slice(8)}<small>${MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}</small></th>`).join("")}</tr></thead><tbody>${db.cars.map(c => `<tr><th>${esc(c.name)}</th>${days.map(d => {
+        return `<div style="overflow-x:auto"><table class="rent-cal"><thead><tr><th></th>${days.map(d => `<th data-cald="${d}" class="${d === calSel ? "sel" : ""}" style="cursor:pointer">${+d.slice(8)}<small>${MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}</small></th>`).join("")}</tr></thead><tbody>${db.cars.map(c => `<tr><th>${esc(c.name)}</th>${days.map(d => {
           const bk = db.bookings.find(b => b.carId === c.id && b.status !== "cancelled" && overlaps(d, d, b.from, b.to));
           const bl = db.blocks.find(b => b.carId === c.id && overlaps(d, d, b.from, b.to));
-          return `<td class="${bk ? (bk.status === "pending" ? "pend" : "busy") : bl ? "blk" : "free"}" title="${esc(bk ? bk.client : bl ? bl.note || "Bllokuar" : "E lirë")}"></td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
+          return `<td class="${bk ? (bk.status === "pending" ? "pend" : "busy") : bl ? "blk" : "free"}${d === calSel ? " sel" : ""}" data-cald="${d}" title="${esc(bk ? bk.client : bl ? bl.note || "Bllokuar" : "E lirë")}"></td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
           <p class="hint"><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:#8fd0a0;margin-right:4px;vertical-align:-1px"></i>${T("E lirë")} · <i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:#d64545;margin-right:4px;vertical-align:-1px"></i>${T("E zënë")} · <i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:#ffe08a;margin-right:4px;vertical-align:-1px"></i>${T("Në pritje")} · <i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:#d9d6cf;margin-right:4px;vertical-align:-1px"></i>${T("Bllokuar")}</p>`;
+      };
+      // Kalendari: prek një datë dhe shih makinat e rezervuara, të bllokuara dhe të lira.
+      const dayDetail = d => {
+        if (!d) return `<p class="hint">${T("Prek një datë për të parë makinat e rezervuara.")}</p>`;
+        const bk = db.bookings.filter(b => b.status !== "cancelled" && overlaps(d, d, b.from, b.to)), bl = db.blocks.filter(b => overlaps(d, d, b.from, b.to));
+        const free = db.cars.filter(c => c.active && !bk.some(b => b.carId === c.id) && !bl.some(b => b.carId === c.id));
+        return `<h3 class="rent-h3">${esc(nice(d))} <b class="count">${bk.length}</b></h3>${bk.length ? bk.map(bkRow).join("") : `<p class="hint">${T("Asnjë makinë e rezervuar këtë ditë.")}</p>`}
+          ${bl.map(b => `<div class="row"><span><b>${esc(carName(b.carId))}</b><small>${T("Bllokuar")} · ${short(b.from)} → ${short(b.to)}${b.note ? " · " + esc(b.note) : ""}</small></span></div>`).join("")}
+          <h3 class="rent-h3">${T("Të lira")} <b class="count">${free.length}</b></h3><p class="hint">${free.length ? free.map(c => esc(c.name)).join(" · ") : "—"}</p>`;
       };
       // Sot: marrjet, kthimet dhe makinat që janë jashtë tani (vetëm rezervimet e aprovuara).
       const td = todayS(), okb = db.bookings.filter(b => b.status === "approved");
@@ -238,7 +247,7 @@
             <button class="btn" type="submit">${T("Shto makinën")} +</button></form>`,
         hrs: `<h2>${T("Check-in dhe check-out (marrja dhe kthimi)")}</h2><p class="hint">${T("Klientët e shohin këtë orar kur rezervojnë dhe në konfirmim.")}</p>
           <form id="hrsform" class="card"><div class="two"><label class="dur-field">${T("Ora e marrjes (check-in)")}<input id="hp1" type="time" value="${hm(db.pickup)}" required></label><label class="dur-field">${T("Ora e kthimit (check-out)")}<input id="hp2" type="time" value="${hm(db.ret)}" required></label></div><button class="btn" type="submit">${T("Ruaj")}</button></form>`,
-        cal: `<h2>${T("Kalendari")} · 21 ${T("ditët e ardhshme")}</h2>${calendar()}`,
+        cal: `<h2>${T("Kalendari")} · 21 ${T("ditët e ardhshme")}</h2>${calendar()}${dayDetail(calSel)}`,
         blk: `<h2>${T("Blloko datat")}</h2><p class="hint">${T("P.sh. për servis ose pushim. Klientët nuk mund ta rezervojnë makinën në ato ditë.")}</p>
           <form id="addblk" class="card"><select id="bc">${db.cars.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select>
             <div class="two"><label class="dur-field">${T("Prej")}<input id="bf" type="date" min="${todayS()}" value="${todayS()}"></label><label class="dur-field">${T("Deri")}<input id="bt" type="date" min="${todayS()}" value="${todayS()}"></label></div>
@@ -317,6 +326,7 @@
         const photos = []; for (const f of [...$("cph").files].filter(f => f.type.startsWith("image/")).slice(0, MAXPH)) { try { photos.push(await shrink(f)); } catch (x) {} }
         const ok = await act("rent_save_car", { p_name: $("cn").value.trim(), p_year: +$("cy").value || 2022, p_seats: +$("cs").value || 5, p_gear: $("cg").value, p_fuel: $("cf").value, p_body: $("cb").value, p_price: p, p_photos: photos }, "Makina u shtua ✓");
         if (!ok && btn) btn.disabled = false; };
+      app.querySelectorAll("[data-cald]").forEach(el => el.onclick = async () => { calSel = calSel === el.dataset.cald ? null : el.dataset.cald; const y = scrollY; await render(); scrollTo(0, y); });
       if ($("hrsform")) $("hrsform").onsubmit = e => { e.preventDefault(); const m = v => +v.slice(0, 2) * 60 + +v.slice(3, 5); if (!$("hp1").value || !$("hp2").value) return; act("rent_set_times", { p_pickup: m($("hp1").value), p_return: m($("hp2").value) }, "Orari u ruajt ✓"); };
       if ($("addblk")) $("addblk").onsubmit = e => { e.preventDefault(); const f = $("bf").value, t = $("bt").value; if (!f || !t || f > t) return alert(T("Kthimi duhet të jetë pas marrjes."));
         act("rent_add_block", { p_car: $("bc").value, p_from: f, p_to: t, p_note: $("bn").value.trim() }, "Datat u bllokuan ✓"); };
