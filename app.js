@@ -222,6 +222,7 @@
         <a class="btn" href="${withLang("?panel&new")}">${T("Regjistro biznes të ri")}</a>
         <a class="btn alt" href="${withLang("?panel&demo=1")}">${T("Shih çka shihni vetëm ju dhe stafi")}</a>
         <a class="home-login" href="${withLang("?panel")}">${T("Kyçu")}</a></section>
+      <nav class="home-links" aria-label="Rezervime sipas llojit të biznesit"><a href="/rezervime-online-saloni/">Saloni</a><a href="/rezervime-online-berber/">Berber</a><a href="/rezervime-online-thonj/">Thonj</a><a href="/rezervime-online-rent-a-car/">Rent a Car</a></nav>
       <footer class="home-admin-footer"><a href="admin.html">Admin</a></footer>
       </div></main>`;
     initGallery("gallery");

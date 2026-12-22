@@ -2,4 +2,8 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://rezervation.org/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
   <url><loc>https://rezervation.org/rent/</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://rezervation.org/rezervime-online-saloni/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://rezervation.org/rezervime-online-berber/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://rezervation.org/rezervime-online-thonj/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://rezervation.org/rezervime-online-rent-a-car/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
 </urlset>
