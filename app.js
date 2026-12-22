@@ -621,8 +621,8 @@
 
     const STATUS = { pending: "Në pritje", approved: "Aprovuar", cancelled: "Anuluar" };
     const waUrl = x => "https://wa.me/" + wa(x.phone || "") + "?text=" + encodeURIComponent((WA[x.lang] || WA.sq)(x.client, b.name, niceIn(x.lang, x.date), hm(x.start), STATUS[x.status] ? x.status : "pending", x.service));
-    const phoneLink = x => (x.phone ? ` · <a class="tel" target="_blank" rel="noopener" href="${esc(waUrl(x))}">${esc(x.phone)}</a>` : "")
-      + (igUser(x.instagram) ? ` · <a class="tel" target="_blank" rel="noopener" href="https://www.instagram.com/${esc(igUser(x.instagram))}/">📷 @${esc(igUser(x.instagram))}</a>` : "");
+    const phoneLink = x => (x.phone ? `<small>📞 <a class="tel" target="_blank" rel="noopener" href="${esc(waUrl(x))}">${esc(x.phone)}</a></small>` : "")
+      + (igUser(x.instagram) ? `<small>📷 <a class="tel" target="_blank" rel="noopener" href="https://www.instagram.com/${esc(igUser(x.instagram))}/">@${esc(igUser(x.instagram))}</a></small>` : "");
     const bookingRow = x => {
       const st = STATUS[x.status] ? x.status : "pending", id = esc(x.id);
       const actions = `<span class="acts">${st === "pending" ? `<button type="button" class="chip ok" data-ok="${id}" title="${T("Aprovon rezervimin; klienti nuk njoftohet vetë.")}">${T("Aprovo")}</button>` : ""}
@@ -631,7 +631,7 @@
         ${st === "cancelled" ? (x.phone ? `<a class="chip" target="_blank" rel="noopener" href="${esc(waUrl(x))}">WhatsApp</a>` : "")
           : `<a class="chip wa" target="_blank" rel="noopener" data-conf="${id}" title="${st === "pending" ? T("Aprovon rezervimin dhe hap WhatsApp-in me mesazhin gati.") : T("Hap WhatsApp-in me mesazhin e konfirmimit gati.")}" href="${esc(waUrl({ ...x, status: "approved" }))}">${st === "pending" ? "✓ " + T("Aprovo me WhatsApp") : T("Dërgo konfirmimin në WhatsApp (opsionale)")}</a>`}</span>`;
       return `<div class="row bk ${st}"><span><b>${esc(nice(x.date))} · ${hm(x.start)}</b>
-        <small>${esc(x.client)} — ${esc(x.service)}${phoneLink(x)}</small></span><em class="badge">${x.is_demo ? T("Shembull") + " · " : ""}${T(STATUS[st])}</em>
+        <small>${esc(x.client)} — ${esc(x.service)}</small>${phoneLink(x)}</span><em class="badge">${x.is_demo ? T("Shembull") + " · " : ""}${T(STATUS[st])}</em>
         ${actions}</div>`;
     };
 
@@ -641,7 +641,7 @@
     // Agjenda: vetëm terminet e aprovuara për sot, sipas orës.
     const agenda = list.filter(x => x.status === "approved" && x.date === today());
     const agendaRow = x => `<div class="row bk approved"><span><b>${hm(x.start)} – ${hm(x.start + x.dur)}</b>
-      <small>${esc(x.client)} — ${esc(x.service)}${phoneLink(x)}</small></span><em class="badge">${x.is_demo ? T("Shembull") + " · " : ""}${T("Aprovuar")}</em></div>`;
+      <small>${esc(x.client)} — ${esc(x.service)}</small>${phoneLink(x)}</span><em class="badge">${x.is_demo ? T("Shembull") + " · " : ""}${T("Aprovuar")}</em></div>`;
 
     // Sa rezervime ka për sot (pa të anuluarat).
     const todays = list.filter(x => x.date === today());
