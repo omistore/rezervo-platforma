@@ -42,6 +42,35 @@
     return "https://wa.me/" + n + "?text=" + encodeURIComponent((de ? "Hallo " : tr ? "Merhaba " : "Përshëndetje ") + b.name + ", " + text);
   }
 
+  // Fshirja e një biznesi: dritare konfirmimi (jo confirm() i shfletuesit). "Po, fshije" çaktivizohet gjatë fshirjes.
+  function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.setAttribute("role", "status"); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+  function askDelete(b, total, fn) {
+    const active = !!(b.active_until && b.active_until >= today());
+    const bg = document.createElement("div"); bg.className = "modal-bg"; let busy = false;
+    bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="dtitle"><h2 id="dtitle">A je i sigurt?</h2>
+      <p class="dname">${esc(b.name)}</p>
+      <p class="hint">${+total} rezervime · abonimi deri: ${esc(b.active_until || "pa afat")}</p>
+      ${active ? `<p class="warn">Kujdes: ky biznes e ka abonimin aktiv.</p>` : ""}
+      <p class="hint">Biznesi dhe të gjitha rezervimet e tij fshihen përgjithmonë. Kjo nuk kthehet mbrapsht.</p>
+      <div class="err" id="derr" role="alert"></div>
+      <div class="modal-acts"><button type="button" class="btn alt" id="dno">Anulo</button><button type="button" class="btn btn-danger" id="dyes">Po, fshije</button></div></div>`;
+    const close = () => { document.removeEventListener("keydown", onKey); bg.remove(); };
+    const onKey = e => { if (e.key === "Escape" && !busy) close(); };
+    document.addEventListener("keydown", onKey);
+    document.body.appendChild(bg);
+    const no = bg.querySelector("#dno"), yes = bg.querySelector("#dyes"), err = bg.querySelector("#derr");
+    no.focus();
+    no.onclick = () => { if (!busy) close(); };
+    bg.onclick = e => { if (e.target === bg && !busy) close(); };
+    yes.onclick = async () => {
+      if (busy) return; busy = true; yes.disabled = true; no.disabled = true; err.textContent = ""; yes.textContent = "Po fshihet...";
+      try {
+        await api(fn, { p_token: token(), p_slug: b.slug });
+        close(); toast("Biznesi u fshi"); const y = scrollY; await render(); scrollTo(0, y);
+      } catch (x) { busy = false; yes.disabled = false; no.disabled = false; yes.textContent = "Po, fshije"; err.textContent = x.message || "Gabim. Provo përsëri."; }
+    };
+  }
+
   async function render() {
     if (!token()) return login();
     let list;
@@ -82,7 +111,8 @@
           ${b.blocked ? `<button type="button" class="chip ok" data-act="unblock" data-s="${s}">Zhblloko</button>` : `<button type="button" class="chip no" data-act="block" data-s="${s}">Ndalo</button>`}
           <button type="button" class="chip" data-act="month" data-s="${s}">+1 muaj (pagoi)</button>
           <a class="chip" target="_blank" rel="noopener" href="${esc(waLink(b))}">Njofto në WhatsApp</a>
-          <a class="chip" target="_blank" href="index.html?b=${encodeURIComponent(b.slug)}">Hape faqen</a></div></section>`;
+          <a class="chip" target="_blank" href="index.html?b=${encodeURIComponent(b.slug)}">Hape faqen</a></div>
+          <div class="del-zone"><button type="button" class="btn-del" data-del="${s}">Fshije biznesin</button></div></section>`;
       }).join("") : `<p class="hint center">Asnjë biznes këtu.</p>`;
     }
     draw();
@@ -101,6 +131,7 @@
       const el = e.target.closest("button"); if (!el) return;
       if (el.dataset.chat) { openChat = el.dataset.chat; return render(); }
       if (el.dataset.filter) { filter = el.dataset.filter; return render(); }
+      if (el.dataset.del) { const bz = list.find(x => x.slug === el.dataset.del); if (bz) askDelete(bz, bz.total, "admin_delete_business"); return; }
       if (!el.dataset.act) return;
       const ask = { block: "Ta ndaloj këtë biznes? Klientët s'do të mund të rezervojnë.", month: "Ta zgjat abonimin me 1 muaj?" }[el.dataset.act];
       if (ask && !confirm(ask)) return;

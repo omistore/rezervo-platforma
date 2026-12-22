@@ -297,6 +297,12 @@
       }
       return {};
     },
+    admin_delete_business(db, { p_token, p_slug }) {
+      if (p_token !== "demo-admin") fail("Kyçu sërish.");
+      if (!db[p_slug]) fail("Ky biznes nuk ekziston.");
+      delete db[p_slug];
+      return {};
+    },
     owner_data(db, { p_token }) {
       const b = db[p_token] || fail("Kyçu sërish.");
       if (b.bookings.some(x => x.test && x.date < today())) testBookings(b);

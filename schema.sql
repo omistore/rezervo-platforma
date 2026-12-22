@@ -418,6 +418,18 @@ begin
   return '{}';
 end $$;
 
+-- Fshirja e një biznesi (admini). Tabelat e lidhura fshihen me "on delete cascade".
+create function admin_delete_business(p_token uuid, p_slug text) returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _admin(p_token);
+  delete from businesses where slug = p_slug;
+  if not found then raise exception 'Ky biznes nuk ekziston.'; end if;
+  return '{}';
+end $$;
+revoke execute on function admin_delete_business(uuid, text) from public;
+grant execute on function admin_delete_business(uuid, text) to anon, authenticated;
+
 -- ===== PËR TY (pronarin e platformës), ekzekutohet në SQL Editor =====
 -- Krijo hyrjen e adminit një herë (username: admin; fjalëkalimi: së paku 12 shenja):
 --   insert into admins (username, pass_hash) values ('admin', extensions.crypt('VENDOS-FJALEKALIMIN-KETU', extensions.gen_salt('bf')));

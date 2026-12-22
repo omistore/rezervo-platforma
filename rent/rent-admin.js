@@ -59,18 +59,47 @@
   }
   const eur = n => (Math.round(n) + "").replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " €";
 
+  // Fshirja e një biznesi: dritare konfirmimi (jo confirm() i shfletuesit). "Po, fshije" çaktivizohet gjatë fshirjes.
+  function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.setAttribute("role", "status"); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+  function askDelete(b, total, fn) {
+    const active = !!(b.active_until && b.active_until >= today());
+    const bg = document.createElement("div"); bg.className = "modal-bg"; let busy = false;
+    bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="dtitle"><h2 id="dtitle">A je i sigurt?</h2>
+      <p class="dname">${esc(b.name)}</p>
+      <p class="hint">${+total} rezervime · abonimi deri: ${esc(b.active_until || "pa afat")}</p>
+      ${active ? `<p class="warn">Kujdes: ky biznes e ka abonimin aktiv.</p>` : ""}
+      <p class="hint">Biznesi dhe të gjitha rezervimet e tij fshihen përgjithmonë. Kjo nuk kthehet mbrapsht.</p>
+      <div class="err" id="derr" role="alert"></div>
+      <div class="modal-acts"><button type="button" class="btn alt" id="dno">Anulo</button><button type="button" class="btn btn-danger" id="dyes">Po, fshije</button></div></div>`;
+    const close = () => { document.removeEventListener("keydown", onKey); bg.remove(); };
+    const onKey = e => { if (e.key === "Escape" && !busy) close(); };
+    document.addEventListener("keydown", onKey);
+    document.body.appendChild(bg);
+    const no = bg.querySelector("#dno"), yes = bg.querySelector("#dyes"), err = bg.querySelector("#derr");
+    no.focus();
+    no.onclick = () => { if (!busy) close(); };
+    bg.onclick = e => { if (e.target === bg && !busy) close(); };
+    yes.onclick = async () => {
+      if (busy) return; busy = true; yes.disabled = true; no.disabled = true; err.textContent = ""; yes.textContent = "Po fshihet...";
+      try {
+        await api(fn, { p_token: token(), p_slug: b.slug });
+        close(); toast("Biznesi u fshi"); const y = scrollY; await render(); scrollTo(0, y);
+      } catch (x) { busy = false; yes.disabled = false; no.disabled = false; yes.textContent = "Po, fshije"; err.textContent = x.message || "Gabim. Provo përsëri."; }
+    };
+  }
+
   async function render() {
     if (!token()) return login();
     let list; try { list = await api("rent_admin_list", { p_token: token() }); } catch (e) { sessionStorage.removeItem(TK); return login(e.message); }
+    try { chatInfo = {}; (await api("rent_admin_support_summary", { p_token: token() })).forEach(c => chatInfo[c.slug] = c); } catch (e) {}
+    const unreadChats = Object.values(chatInfo).reduce((a, c) => a + (+c.unread || 0), 0);
     const count = k => list.filter(b => state(b) === k).length;
     const S = list.map(stats);
     const sum = f => S.reduce((a, s) => a + f(s), 0);
     const soon = list.filter(b => state(b) === "active" && daysLeft(b) !== null && daysLeft(b) <= 3).length;
     const news = [[count("pending"), "kompani presin miratimin tënd"], [soon, "abonime skadojnë brenda 3 ditësh"], [count("expired"), "abonime kanë skaduar"],
       [unreadChats, "mesazhe të palexuara nga kompanitë"], [sum(s => s.pending), "kërkesa rezervimi presin aprovimin e kompanive"], [sum(s => s.pickups), "marrje makinash sot"], [sum(s => s.returns), "kthime makinash sot"]].filter(x => x[0]);
-    try { chatInfo = {}; (await api("rent_admin_support_summary", { p_token: token() })).forEach(c => chatInfo[c.slug] = c); } catch (e) {}
     let thread = []; if (openChat) { try { thread = await api("rent_admin_support_thread", { p_token: token(), p_slug: openChat }); } catch (e) { openChat = null; } }
-    const unreadChats = Object.values(chatInfo).reduce((a, c) => a + (+c.unread || 0), 0);
     document.title = (count("pending") ? "(" + count("pending") + ") " : "") + "Admin · Rent a Car";
 
     app.innerHTML = hero(`${list.length} kompani · ${count("pending")} presin miratim · ${count("active")} aktive`) + `<main class="main"><div class="wrap">
@@ -106,7 +135,8 @@
           <button type="button" class="chip" data-act="month" data-s="${esc(b.slug)}" title="Zgjat abonimin me 1 muaj pasi të ketë paguar">+1 muaj (pagoi)</button>
           <a class="chip" target="_blank" rel="noopener" href="${esc(waLink(b))}" title="Hap WhatsApp me mesazhin gati">Njofto në WhatsApp</a>
           <button type="button" class="chip" data-chat="${esc(b.slug)}">Mesazhe${chatInfo[b.slug] && +chatInfo[b.slug].unread ? ` <b class="count">${+chatInfo[b.slug].unread}</b>` : ""}</button>
-          <a class="chip" target="_blank" href="index.html?c=${esc(b.slug)}">Faqja e klientit</a></div>${openChat === b.slug ? `<div class="chat-thread" id="adminthread">${thread.length ? thread.map(m => `<div class="msg ${m.from_admin ? "out" : "in"}">${m.image ? `<img class="chat-img" src="${esc(m.image)}" alt="">` : ""}${m.body ? `<span>${esc(m.body)}</span>` : ""}<small>${esc(fmtAt(m.at))}</small></div>`).join("") : "<p class=\"hint\">Asnjë mesazh.</p>"}</div><form class="chat-form" id="areplyform"><textarea id="areply" rows="2" maxlength="1000" placeholder="Përgjigju..."></textarea><button class="btn">Dërgo</button></form><div class="err" id="areplyerr" role="alert"></div>` : ""}</section>`;
+          <a class="chip" target="_blank" href="index.html?c=${esc(b.slug)}">Faqja e klientit</a></div>
+          <div class="del-zone"><button type="button" class="btn-del" data-del="${esc(b.slug)}">Fshije biznesin</button></div>${openChat === b.slug ? `<div class="chat-thread" id="adminthread">${thread.length ? thread.map(m => `<div class="msg ${m.from_admin ? "out" : "in"}">${m.image ? `<img class="chat-img" src="${esc(m.image)}" alt="">` : ""}${m.body ? `<span>${esc(m.body)}</span>` : ""}<small>${esc(fmtAt(m.at))}</small></div>`).join("") : "<p class=\"hint\">Asnjë mesazh.</p>"}</div><form class="chat-form" id="areplyform"><textarea id="areply" rows="2" maxlength="1000" placeholder="Përgjigju..."></textarea><button class="btn">Dërgo</button></form><div class="err" id="areplyerr" role="alert"></div>` : ""}</section>`;
       }).join("") : `<p class="hint center">Asnjë kompani këtu.</p>`;
     };
     draw();
@@ -115,6 +145,7 @@
       const el = e.target.closest("button"); if (!el) return;
       if (el.dataset.filter) { filter = el.dataset.filter; return render(); }
       if (el.dataset.chat) { openChat = openChat === el.dataset.chat ? null : el.dataset.chat; const y = scrollY; await render(); scrollTo(0, y); return; }
+      if (el.dataset.del) { const bz = list.find(x => x.slug === el.dataset.del); if (bz) askDelete(bz, (bz.bookings || []).length, "rent_admin_delete_business"); return; }
       if (!el.dataset.act) return;
       const ask = { block: "Ta ndaloj këtë kompani? Klientët s'do të mund të rezervojnë.", month: "Ta zgjat abonimin me 1 muaj?" }[el.dataset.act];
       if (ask && !confirm(ask)) return;

@@ -324,6 +324,18 @@ begin
   return '{}';
 end $$;
 
+-- Fshirja e një kompanie (admini). Tabelat e lidhura fshihen me "on delete cascade".
+create or replace function rent_admin_delete_business(p_token uuid, p_slug text) returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _admin(p_token);
+  delete from rent_businesses where slug = p_slug;
+  if not found then raise exception 'Ky biznes nuk ekziston.'; end if;
+  return '{}';
+end $$;
+revoke execute on function rent_admin_delete_business(uuid, text) from public;
+grant execute on function rent_admin_delete_business(uuid, text) to anon, authenticated;
+
 grant execute on function rent_register(text, text, text, text), rent_login(text, text), rent_logout(uuid),
   rent_get_business(text), rent_car_photos(text, uuid), rent_book(text, uuid, date, date, text, text),
   rent_owner_data(uuid), rent_owner_photos(uuid), rent_set_status(uuid, uuid, text), rent_delete_booking(uuid, uuid),

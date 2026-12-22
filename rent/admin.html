@@ -94,6 +94,15 @@ input[type=checkbox]{accent-color:var(--green)}
 .show{display:flex;align-items:center;gap:8px;margin:0 0 10px}
 .jump{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:12px}
 .jump .chip{background:var(--card);font-weight:700;padding:8px 15px}
+.del-zone{margin-top:14px;padding-top:12px;border-top:1px dashed #e0b8b2;display:flex;justify-content:flex-end;width:100%}
+.btn-del{border:1px solid #b23a2e;background:#b23a2e;color:#fff;border-radius:99px;padding:8px 18px;font-size:13px;font-weight:700;min-height:40px;cursor:pointer}
+.modal-bg{position:fixed;inset:0;background:#1f3b3080;display:flex;align-items:center;justify-content:center;padding:16px;z-index:100}
+.modal{background:var(--card);border-radius:22px;max-width:420px;width:100%;padding:22px;box-shadow:0 20px 50px #0005;max-height:90vh;overflow:auto}
+.modal h2{margin:0 0 10px}.modal .dname{font-weight:700;font-size:18px;margin:0 0 4px;word-break:break-word}
+.modal .warn{color:#b23a2e;font-weight:700;margin:8px 0}
+.modal-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.modal-acts .btn{margin:0}
+.btn-danger{background:#b23a2e;border-color:#b23a2e;color:#fff}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;background:var(--deep,#1f3b30);color:#fff;text-align:center;border-radius:99px;padding:12px 18px;font-weight:700;z-index:110;box-shadow:0 10px 30px #0004}
 .card{scroll-margin-top:10px}
 .link{display:block;margin:2px auto 12px;border:0;background:none;color:var(--green);text-decoration:underline;font-size:14px}
 .identity-card{overflow:hidden}
