@@ -286,7 +286,7 @@
     const days = [...Array(30)].map((_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); return d; })
       .map(d => ({ d, s: d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) }))
       .filter(x => biz.hours[x.d.getDay()] && !biz.closed.includes(x.s));
-    let svc = null, date = days[0] && days[0].s, time = null, busy = [], req = 0;
+    let svc = null, date = days[0] && days[0].s, time = null, busy = [], req = 0, sending = false;
 
     app.innerHTML = hero(esc(biz.name), T("Rezervo në 3 hapa"), biz.name, biz.photo, true) +
       `<main class="main booking"><div class="wrap">
@@ -361,15 +361,15 @@
       if (!/^(\+|00)\s*[1-9]/.test(phone)) { err.textContent = T("Shto hyrjen e shtetit para numrit, p.sh. +383, +355 ose +386."); $("ph").focus(); return; }
       const igRaw = $("ig").value.trim(), igv = igUser(igRaw);
       if (igRaw && !igv) { err.textContent = T("Instagram nuk është i saktë."); $("ig").focus(); return; }
-      if (time === null || $("hp").value) return;
-      $("go").disabled = true; err.textContent = "";
+      if (time === null || $("hp").value || sending) return;
+      sending = true; $("go").disabled = true; err.textContent = "";
       try {
         await api("book", { p_slug: slug, p_date: date, p_start: time, p_service: svc.id, p_name: name, p_phone: phone, p_lang: lang, ...(igv ? { p_instagram: igv } : {}) });
         app.innerHTML = hero(T("U dërgua ✓"), esc(biz.name)) + `<main class="main"><div class="wrap"><section class="card center">
           <h2 class="mid">${esc(nameOf(svc))}</h2><p>${esc(nice(date))} · <b>${hm(time)}</b></p><p>${T("Mezi presim t'ju takojmë")}, ${esc(name)}!</p><p class="hint">${T("Biznesi do ta konfirmojë rezervimin.")}</p>
           <a class="btn" href="?b=${encodeURIComponent(slug)}${forced}">${T("Rezervim tjetër")}</a></section></div></main>`;
         scrollTo(0, 0);
-      } catch (x) { err.textContent = T(x.message); $("go").disabled = false; time = null; refresh(); }
+      } catch (x) { sending = false; err.textContent = T(x.message); $("go").disabled = false; time = null; refresh(); }
     });
     draw();
   }
