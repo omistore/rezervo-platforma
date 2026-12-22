@@ -20,6 +20,7 @@
   const nice = s => { const d = new Date(s + "T12:00:00"); return `${WD[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
   const short = s => { const d = new Date(s + "T12:00:00"); return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`; };
   const EUR = "€";
+  const hm = m => String(Math.floor((m ?? 600) / 60)).padStart(2, "0") + ":" + String((m ?? 600) % 60).padStart(2, "0");
 
   /* ---------- Të dhënat (Supabase) ---------- */
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -81,7 +82,7 @@
     app.innerHTML = hero(T("Po ngarkohet..."), "");
     let biz; try { biz = await api("rent_get_business", { p_slug: slug }); } catch (e) { app.innerHTML = hero("Rent a Car", esc(T(e.message))); return; }
     const toBusy = b => b.busy.map(x => ({ carId: x.carId, from: x.from, to: x.to, status: "approved" }));
-    const db = { name: biz.name, cars: biz.cars.map(c => ({ ...c, price: +c.price, active: true, photos: c.photos || [] })), bookings: toBusy(biz), blocks: [] };
+    const db = { name: biz.name, pickup: biz.pickup, ret: biz.ret, cars: biz.cars.map(c => ({ ...c, price: +c.price, active: true, photos: c.photos || [] })), bookings: toBusy(biz), blocks: [] };
     if (!biz.active) { app.innerHTML = hero(esc(db.name), T("Rezervimet online nuk janë aktive për momentin.")); return; }
     const cars = db.cars.filter(c => c.active);
     let carId = null, from = todayS(), to = addDays(todayS(), 2), done = null;
@@ -93,7 +94,7 @@
       <section class="card" id="c1"><h2><span>1</span>${T("Cilën makinë dëshironi?")}</h2><div id="cars"></div><div id="gal"></div></section>
       <section class="card off" id="c2"><h2><span>2</span>${T("Kur e merrni dhe kur e ktheni?")}</h2><div class="body">
         <div class="two"><label class="dur-field">${T("Marrja")}<input id="rf" type="date" min="${todayS()}"></label><label class="dur-field">${T("Kthimi")}<input id="rt" type="date" min="${todayS()}"></label></div>
-        <div class="hint" id="avail" aria-live="polite"></div><div class="hint" id="busy"></div></div></section>
+        <div class="hint">🕐 ${T("Marrja (check-in) nga ora")} <b>${hm(db.pickup)}</b> · ${T("Kthimi (check-out) deri në orën")} <b>${hm(db.ret)}</b></div><div class="hint" id="avail" aria-live="polite"></div><div class="hint" id="busy"></div></div></section>
       <form class="card off" id="c3" novalidate><h2><span>3</span>${T("Emri dhe telefoni")}</h2><div class="body">
         <input id="nm" autocomplete="name" placeholder="${T("Emri yt")}" maxlength="40">
         <input id="ph" type="tel" autocomplete="tel" placeholder="${T("Numri yt (WhatsApp)")} +383 44 123 456" maxlength="20">
@@ -138,7 +139,7 @@
     function finish() {
       const n = daysBetween(done.from, done.to);
       app.innerHTML = hero(T("U dërgua ✓"), esc(db.name)) + `<main class="main booking"><div class="wrap"><section class="card center"><h2 class="mid">${esc(done.car.name)}</h2>
-        <p>${esc(nice(done.from))} → ${esc(nice(done.to))}</p><p><b>${n} ${T("ditë")} · ${n * done.car.price}${EUR}</b></p>
+        <p>${esc(nice(done.from))} → ${esc(nice(done.to))}</p><p class="hint">🕐 ${T("Marrja (check-in) nga ora")} <b>${hm(db.pickup)}</b> · ${T("Kthimi (check-out) deri në orën")} <b>${hm(db.ret)}</b></p><p><b>${n} ${T("ditë")} · ${n * done.car.price}${EUR}</b></p>
         <p>${T("Mezi presim t'ju takojmë")}, ${esc(done.nm)}!</p><p class="hint">${T("Biznesi do ta konfirmojë rezervimin.")}</p>
         <a class="btn alt" href="${withLang("?c=" + (CUR_SLUG || ""))}">${T("Rezervim tjetër")}</a></section></div></main>`;
     }
@@ -189,10 +190,10 @@
       const carName = id => (db.cars.find(c => c.id === id) || { name: "—" }).name;
       const pend = db.bookings.filter(b => b.status === "pending").length;
       if (page !== "chat") { try { chatUnread = +(await api("rent_support_thread", { p_token: tok(), p_mark: false })).unread || 0; } catch (e) { chatUnread = 0; } }
-      const PAGES = [["today", "Sot"], ["bk", "Rezervimet"], ["cars", "Makinat"], ["cal", "Kalendari"], ["blk", "Blloko datat"], ["pay", "Abonimi"], ["chat", "Ndihmë"], ["link", "Linku"]];
+      const PAGES = [["today", "Sot"], ["bk", "Rezervimet"], ["cars", "Makinat"], ["hrs", "Orari i marrjes"], ["cal", "Kalendari"], ["blk", "Blloko datat"], ["pay", "Abonimi"], ["chat", "Ndihmë"], ["link", "Linku"]];
       const bkRow = b => {
         const car = db.cars.find(c => c.id === b.carId), n = daysBetween(b.from, b.to), total = car ? n * car.price : 0;
-        const msg = `Përshëndetje ${b.client}! Rezervimi juaj për ${carName(b.carId)} (${nice(b.from)} → ${nice(b.to)}) u aprovua. Ju falënderojmë! — ${db.name}`;
+        const msg = `Përshëndetje ${b.client}! Rezervimi juaj për ${carName(b.carId)} (${nice(b.from)} → ${nice(b.to)}) u aprovua. Marrja nga ora ${hm(db.pickup)}, kthimi deri në orën ${hm(db.ret)}. Ju falënderojmë! — ${db.name}`;
         const wa = "https://wa.me/" + waNumber(b.phone) + "?text=" + encodeURIComponent(msg);
         return `<div class="row bk ${b.status}"><span><b>${esc(carName(b.carId))} · ${short(b.from)} → ${short(b.to)}</b><small>${esc(b.client)} · <a class="tel" target="_blank" rel="noopener" href="${esc(wa)}">${esc(b.phone)}</a> · ${n} ${T("ditë")} · ${total}${EUR}</small></span>
           <em class="badge">${b.demo ? T("Shembull") + " · " : ""}${T(STATUS[b.status])}</em>
@@ -213,7 +214,7 @@
       const td = todayS(), okb = db.bookings.filter(b => b.status === "approved");
       const pick = okb.filter(b => b.from === td), ret = okb.filter(b => b.to === td), out = okb.filter(b => b.from < td && b.to > td);
       const free = db.cars.filter(c => c.active && !okb.some(b => b.carId === c.id && overlaps(td, td, b.from, b.to)) && !db.blocks.some(x => x.carId === c.id && overlaps(td, td, x.from, x.to)));
-      const waTo = b => "https://wa.me/" + waNumber(b.phone) + "?text=" + encodeURIComponent("Përshëndetje " + b.client + ", ju kujtojmë rezervimin tuaj për " + carName(b.carId) + " (" + nice(b.from) + " → " + nice(b.to) + "). — " + db.name);
+      const waTo = b => "https://wa.me/" + waNumber(b.phone) + "?text=" + encodeURIComponent("Përshëndetje " + b.client + ", ju kujtojmë rezervimin tuaj për " + carName(b.carId) + " (" + nice(b.from) + " → " + nice(b.to) + "). Marrja nga ora " + hm(db.pickup) + ", kthimi deri në orën " + hm(db.ret) + ". — " + db.name);
       const todayRow = (b, note) => `<div class="row"><span><b>${esc(carName(b.carId))}</b><small>${esc(b.client)} · <a class="tel" target="_blank" rel="noopener" href="${esc(waTo(b))}">${esc(b.phone)}</a> · ${short(b.from)} → ${short(b.to)}</small></span><em class="badge">${note}</em></div>`;
       const group = (title, list, note) => `<h3 class="rent-h3">${title} <b class="count">${list.length}</b></h3>${list.length ? list.map(b => todayRow(b, note)).join("") : `<p class="hint">—</p>`}`;
       const body = {
@@ -235,6 +236,8 @@
             <input id="cp" type="number" placeholder="${T("Çmimi për ditë")} (€)" min="1" required>
             <label class="chip photo-add" style="display:block;margin:8px 0;text-align:center">${T("Shto foto të makinës")} (${T("deri në")} ${MAXPH}) <input id="cph" type="file" accept="image/*" multiple hidden></label><div id="cphn" class="hint"></div>
             <button class="btn" type="submit">${T("Shto makinën")} +</button></form>`,
+        hrs: `<h2>${T("Check-in dhe check-out (marrja dhe kthimi)")}</h2><p class="hint">${T("Klientët e shohin këtë orar kur rezervojnë dhe në konfirmim.")}</p>
+          <form id="hrsform" class="card"><div class="two"><label class="dur-field">${T("Ora e marrjes (check-in)")}<input id="hp1" type="time" value="${hm(db.pickup)}" required></label><label class="dur-field">${T("Ora e kthimit (check-out)")}<input id="hp2" type="time" value="${hm(db.ret)}" required></label></div><button class="btn" type="submit">${T("Ruaj")}</button></form>`,
         cal: `<h2>${T("Kalendari")} · 21 ${T("ditët e ardhshme")}</h2>${calendar()}`,
         blk: `<h2>${T("Blloko datat")}</h2><p class="hint">${T("P.sh. për servis ose pushim. Klientët nuk mund ta rezervojnë makinën në ato ditë.")}</p>
           <form id="addblk" class="card"><select id="bc">${db.cars.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select>
@@ -314,6 +317,7 @@
         const photos = []; for (const f of [...$("cph").files].filter(f => f.type.startsWith("image/")).slice(0, MAXPH)) { try { photos.push(await shrink(f)); } catch (x) {} }
         const ok = await act("rent_save_car", { p_name: $("cn").value.trim(), p_year: +$("cy").value || 2022, p_seats: +$("cs").value || 5, p_gear: $("cg").value, p_fuel: $("cf").value, p_body: $("cb").value, p_price: p, p_photos: photos }, "Makina u shtua ✓");
         if (!ok && btn) btn.disabled = false; };
+      if ($("hrsform")) $("hrsform").onsubmit = e => { e.preventDefault(); const m = v => +v.slice(0, 2) * 60 + +v.slice(3, 5); if (!$("hp1").value || !$("hp2").value) return; act("rent_set_times", { p_pickup: m($("hp1").value), p_return: m($("hp2").value) }, "Orari u ruajt ✓"); };
       if ($("addblk")) $("addblk").onsubmit = e => { e.preventDefault(); const f = $("bf").value, t = $("bt").value; if (!f || !t || f > t) return alert(T("Kthimi duhet të jetë pas marrjes."));
         act("rent_add_block", { p_car: $("bc").value, p_from: f, p_to: t, p_note: $("bn").value.trim() }, "Datat u bllokuan ✓"); };
       app.querySelectorAll("[data-copy]").forEach(el => el.onclick = () => { try { navigator.clipboard.writeText(el.dataset.copy); } catch (e) {} toast(T("U kopjua ✓")); });
