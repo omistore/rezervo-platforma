@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%231f4535%27/%3E%3Ctext x=%2716%27 y=%2723%27 font-size=%2720%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27sans-serif%27 font-weight=%27700%27%3ER%3C/text%3E%3C/svg%3E">
-<title>Admin · Rezervo Online</title>
+<title>Admin · Rezervation</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;1,9..144,500&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -201,6 +201,14 @@ input[type=checkbox]{accent-color:var(--green)}
 .head h2{margin:0}
 .chip[aria-pressed=true]{background:var(--green);color:var(--cream)}
 section.card.cancelled h2,section.card.cancelled .hint{text-decoration:none;opacity:1}
+.chat-thread{display:flex;flex-direction:column;gap:8px;max-height:46vh;min-height:120px;overflow-y:auto;padding:10px;margin:10px 0;border:1px solid var(--line);border-radius:16px;background:var(--bg)}
+.msg{max-width:84%;display:grid;gap:2px;padding:9px 12px;border-radius:16px;line-height:1.4;font-size:15px;word-break:break-word;white-space:pre-wrap}.msg small{font-size:10.5px;opacity:.7}
+.msg.out{align-self:flex-end;background:var(--green);color:var(--cream);border-bottom-right-radius:5px}
+.msg.in{align-self:flex-start;background:var(--card);border:1px solid var(--line);color:var(--ink);border-bottom-left-radius:5px}
+.chat-form{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}.chat-form textarea{resize:none;margin:0}.chat-form .btn{margin:0;width:auto;min-height:48px;padding:0 20px}
+#msgs .count{display:inline-block;min-width:22px;padding:0 7px;border-radius:99px;background:#d64545;color:#fff;font:700 13px/22px Manrope,system-ui,sans-serif;text-align:center;vertical-align:middle}
+.chat-img{display:block;max-width:100%;max-height:180px;border-radius:12px;cursor:zoom-in;margin-bottom:4px;object-fit:cover}.chat-img.big{max-height:none;cursor:zoom-out}
+.chat-preview{display:flex;align-items:center;gap:10px;margin:6px 0}.chat-preview img{height:56px;width:56px;border-radius:10px;object-fit:cover}
 </style>
 </head>
 <body>

@@ -6,8 +6,9 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const TK = "rez_admin" + (DEMO ? "_demo" : "");
   const token = () => sessionStorage.getItem(TK);
-  const hero = sub => `<header class="hero"><div class="wrap"><h1>Admin <i>Rezervo</i></h1><p>${sub}</p></div></header>`;
-  let filter = "all", search = "";
+  const hero = sub => `<header class="hero"><div class="wrap"><h1>Admin <i>Rezervation</i></h1><p>${sub}</p></div></header>`;
+  let filter = "all", search = "", openChat = null;
+  const fmtAt = iso => { try { const d = new Date(iso); return d.toLocaleDateString("sv").slice(5) + " " + d.toTimeString().slice(0, 5); } catch (e) { return ""; } };
 
   function login(msg) {
     app.innerHTML = hero("Vetëm për pronarin e platformës") + `<main class="main"><div class="wrap"><form class="card" id="f">
@@ -46,14 +47,22 @@
     let list;
     try { list = await api("admin_list", { p_token: token() }); }
     catch (e) { sessionStorage.removeItem(TK); return login(e.message); }
+    let convs = []; try { convs = await api("admin_support_summary", { p_token: token() }); } catch (e) {}
+    const unreadMsgs = convs.reduce((n, c) => n + (+c.unread || 0), 0);
+    let thread = []; if (openChat) { try { thread = await api("admin_support_thread", { p_token: token(), p_slug: openChat }); } catch (e) { openChat = null; } }
     const count = k => list.filter(b => state(b) === k).length;
     const soon = list.filter(b => state(b) === "active" && daysLeft(b) !== null && daysLeft(b) <= 3).length;
-    const news = [[count("pending"), "biznese presin miratimin tënd"], [soon, "abonime skadojnë brenda 3 ditësh"], [count("expired"), "abonime kanë skaduar"]].filter(x => x[0]);
-    document.title = (count("pending") ? "(" + count("pending") + ") " : "") + "Admin · Rezervo Online";
+    const news = [[unreadMsgs, "mesazhe të reja nga bizneset"], [count("pending"), "biznese presin miratimin tënd"], [soon, "abonime skadojnë brenda 3 ditësh"], [count("expired"), "abonime kanë skaduar"]].filter(x => x[0]);
+    document.title = (count("pending") + unreadMsgs ? "(" + (count("pending") + unreadMsgs) + ") " : "") + "Admin · Rezervation";
 
     app.innerHTML = hero(`${list.length} biznese · ${count("pending")} presin miratim · ${count("active")} aktive`) +
       `<main class="main"><div class="wrap">
       <section class="card" role="status"><h2>Njoftime</h2>${news.length ? news.map(x => `<p class="hint"><strong>${x[0]}</strong> ${x[1]}</p>`).join("") : `<p class="hint">Asgjë e re.</p>`}</section>
+      <section class="card" id="msgs"><h2>Mesazhe${unreadMsgs ? ` <b class="count">${unreadMsgs}</b>` : ""}</h2>
+        ${openChat ? `<div class="head"><b>${esc((convs.find(c => c.slug === openChat) || (list.find(b => b.slug === openChat)) || {}).name || openChat)}</b><button type="button" class="chip" id="chatclose">← Kthehu</button></div>
+          <div class="chat-thread" id="adminthread">${thread.length ? thread.map(m => `<div class="msg ${m.from_admin ? "out" : "in"}">${m.image ? `<img class="chat-img" src="${esc(m.image)}" alt="">` : ""}${m.body ? `<span>${esc(m.body)}</span>` : ""}<small>${esc(fmtAt(m.at))}</small></div>`).join("") : '<p class="hint">Asnjë mesazh.</p>'}</div>
+          <form id="areplyform" class="chat-form"><textarea id="areply" rows="2" maxlength="1000" placeholder="Shkruaj përgjigjen..."></textarea><button class="btn">Dërgo</button></form><div class="err" id="areplyerr"></div>`
+        : convs.length ? convs.map(c => `<button type="button" class="row" data-chat="${esc(c.slug)}"><span><b>${esc(c.name)}</b><small>${esc(String(c.last_body || "").slice(0, 60))}</small></span>${+c.unread ? `<em class="badge">${+c.unread} të reja</em>` : ""}</button>`).join("") : '<p class="hint">Asnjë mesazh ende.</p>'}</section>
       <nav class="jump">${[["all", "Të gjitha"], ["pending", "Presin"], ["active", "Aktive"], ["expired", "Skaduara"], ["blocked", "Të ndalura"]].map(([k, t]) => `<button type="button" class="chip" data-filter="${k}" aria-pressed="${filter === k}">${t}</button>`).join("")}</nav>
       <input id="q" type="search" placeholder="Kërko me emër ose numër" value="${esc(search)}">
       <div id="list"></div>
@@ -78,8 +87,19 @@
     }
     draw();
     $("q").oninput = () => { search = $("q").value; draw(); };
+    const bindImgs = () => $("adminthread") && $("adminthread").querySelectorAll(".chat-img").forEach(i => i.onclick = () => i.classList.toggle("big"));
+    if ($("adminthread")) { $("adminthread").scrollTop = $("adminthread").scrollHeight; bindImgs(); }
+    if ($("chatclose")) $("chatclose").onclick = () => { openChat = null; render(); };
+    if ($("areplyform")) {
+      $("areplyform").onsubmit = async e => {
+        e.preventDefault(); const t = $("areply").value.trim(); if (!t) return;
+        try { await api("admin_support_reply", { p_token: token(), p_slug: openChat, p_body: t }); render(); } catch (x) { $("areplyerr").textContent = x.message; }
+      };
+      $("areply").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("areplyform").requestSubmit(); } };
+    }
     app.querySelector("main").onclick = async e => {
       const el = e.target.closest("button"); if (!el) return;
+      if (el.dataset.chat) { openChat = el.dataset.chat; return render(); }
       if (el.dataset.filter) { filter = el.dataset.filter; return render(); }
       if (!el.dataset.act) return;
       const ask = { block: "Ta ndaloj këtë biznes? Klientët s'do të mund të rezervojnë.", month: "Ta zgjat abonimin me 1 muaj?" }[el.dataset.act];
@@ -89,7 +109,15 @@
     };
     $("out").onclick = () => { sessionStorage.removeItem(TK); login(); };
   }
+  setInterval(async () => {
+    const box = $("adminthread"); if (!box || !openChat || !token() || document.hidden) return;
+    try {
+      const th = await api("admin_support_thread", { p_token: token(), p_slug: openChat });
+      const html = th.map(m => `<div class="msg ${m.from_admin ? "out" : "in"}">${m.image ? `<img class="chat-img" src="${esc(m.image)}" alt="">` : ""}${m.body ? `<span>${esc(m.body)}</span>` : ""}<small>${esc(fmtAt(m.at))}</small></div>`).join("");
+      if (box.dataset.n !== String(th.length)) { box.innerHTML = html || '<p class="hint">Asnjë mesazh.</p>'; box.dataset.n = String(th.length); box.scrollTop = box.scrollHeight; bindImgs(); }
+    } catch (e) {}
+  }, 5000);
   render();
   // rifreskim çdo minutë, që regjistrimet e reja të shfaqen vetë (jo derisa po shkruan)
-  setInterval(() => { if (token() && !document.hidden && document.activeElement?.id !== "q") { const y = scrollY; render().then(() => scrollTo(0, y)); } }, 60000);
+  setInterval(() => { if (token() && !document.hidden && !["q", "areply"].includes(document.activeElement?.id)) { const y = scrollY; render().then(() => scrollTo(0, y)); } }, 60000);
 })();

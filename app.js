@@ -68,7 +68,7 @@
       button.focus();
     });
   });
-  const hero = (title, sub, mark, photo, booking = false, homeLogin = false) => `<header class="hero hero--booking${booking ? "" : " hero--page"}">${DECOR}<div class="wrap"><div class="top">${homeLogin ? `<a class="top-login" href="${withLang("?panel")}">${T("Kyçu / Regjistrohu")}</a>` : `<a class="brand" href="${withLang("?" + forced.slice(1))}">Rezervo Online</a>`}${langs()}</div>${photo ? `<img class="avatar" src="${esc(photo)}" alt="">` : mark ? `<div class="avatar" aria-hidden="true">${esc([...mark][0].toUpperCase())}</div>` : ""}<h1>${title}</h1><p>${sub}</p></div></header>`;
+  const hero = (title, sub, mark, photo, booking = false, homeLogin = false) => `<header class="hero hero--booking${booking ? "" : " hero--page"}">${DECOR}<div class="wrap"><div class="top">${homeLogin ? `<a class="top-login" href="${withLang("?panel")}">${T("Kyçu / Regjistrohu")}</a>` : `<a class="brand" href="${withLang("?" + forced.slice(1))}">Rezervation</a>`}${langs()}</div>${photo ? `<img class="avatar" src="${esc(photo)}" alt="">` : mark ? `<div class="avatar" aria-hidden="true">${esc([...mark][0].toUpperCase())}</div>` : ""}<h1>${title}</h1><p>${sub}</p></div></header>`;
   const note = DEMO ? `<p class="hint center">${T("Version demo: të dhënat ruhen vetëm në këtë shfletues.")}</p>` : "";
 
   /* ---------- Ballina ---------- */
@@ -90,7 +90,17 @@
       {
         title: "Vendose linkun në bio",
         text: "Nga linku yt në bio, klienti kalon në këtë faqe dhe bën rezervimin.",
-        art: `<div class="mock-social"><div class="mock-social-top">Instagram</div><div class="mock-profile"><div class="mock-avatar">DN</div><div class="mock-stats"><b>Driteza Nails</b><span>${T("Studio bukurie")} · Prishtinë</span><span>${T("Thonj të bukur, cakto terminin online")} ✨</span></div></div><div class="mock-link">🔗 rezervo.online/driteza</div><div class="mock-posts"><i></i><i></i><i></i></div></div>`
+        art: `<div class="mock-social ig-real" aria-hidden="true">
+          <div class="ig-top"><span class="ig-user">driteza.nails <i>⌄</i></span><span class="ig-plus">＋ ☰</span></div>
+          <div class="ig-head"><div class="mock-avatar ig-ring">DN</div>
+            <div class="ig-nums"><div><b>86</b><small>postime</small></div><div><b>2,4K</b><small>ndjekës</small></div><div><b>312</b><small>duke ndjekur</small></div></div></div>
+          <div class="ig-bio"><b>Driteza Nails</b><span class="ig-cat">${T("Studio bukurie")}</span>
+            <span>${T("Thonj të bukur, cakto terminin online")} ✨</span><span>📍 Prishtinë</span>
+            <span class="ig-link">🔗 rezervation.org/driteza</span></div>
+          <div class="ig-callout">☝️ ${T("Linku yt shkon këtu")}</div>
+          <div class="ig-btns"><span>${T("Ndiq")}</span><span>${T("Mesazh")}</span></div>
+          <div class="ig-tabs"><i>▦</i><i>▷</i><i>◔</i></div>
+          <div class="mock-posts"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>`
       },
       {
         title: "Klienti klikon linkun",
@@ -189,12 +199,17 @@
 
   function home() {
     applyTheme();
-    app.innerHTML = hero(T("Rezervo <i>Online</i>"), T("Linku yt i rezervimeve për bio. Pa telefonata."), "Rezervo", null, false, true)  +
+    app.innerHTML = hero("Rezervation<i>.org</i>", T("Linku yt i rezervimeve për bio. Pa telefonata."), "Rezervo", null, false, true)  +
       `<main class="main"><div class="wrap">
       <section class="card home-cta">
         <a class="btn" href="${withLang("?panel&new")}">${T("Provo 10 ditë falas")} →</a>
         <a class="btn alt" href="${withLang("?b=studio-aria&demo=1")}">${T("Shih si e sheh klienti")}</a>
         <p class="hint center">${T("Pa kartë. Pa detyrim. Nis për 2 minuta.")}</p></section>
+      <section class="home-types" aria-label="${T("Llojet e rezervimeve")}">
+        <h2>${T("Çfarë rezervohet te biznesi yt?")}</h2>
+        <a class="type-card" href="${withLang("?panel&new")}"><i aria-hidden="true">${svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>')}</i><span><b>${T("Termine me orë")}</b><small>${T("Bukuri, berber, thonj, klinikë, trajnime")}</small></span><em>→</em></a>
+        <a class="type-card" href="rent/"><i aria-hidden="true">${svg('<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17M8 14h2M12 14h2M16 14h.01M8 17h2M12 17h2"/>')}</i><span><b>${T("Rezervime me ditë")}</b><small>${T("Rent a car, vila, apartamente, pajisje")}</small></span><em>→</em></a>
+      </section>
       <section class="home-benefits" aria-label="${T("Përfitimet")}">
         <div><i aria-hidden="true">${svg('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/><path d="M3 3l18 18"/>')}</i><b>${T("Pa telefonata")}</b><small>${T("Klientët rezervojnë vetë, çdo orë të ditës.")}</small></div>
         <div><i aria-hidden="true">${svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>')}</i><b>${T("Aprovo me një klik")}</b><small>${T("Konfirmimi shkon me WhatsApp, mesazhi është gati.")}</small></div>
@@ -290,11 +305,15 @@
         <div class="err" id="err"></div></div></form>
       </div>
       ${note}</div></main>
-      <div class="bar"><div class="wrap"><div id="sum" aria-live="polite"></div><button class="btn" id="go" form="c3">${T("Rezervo")} <span aria-hidden="true">→</span></button></div></div>`;
+      <div class="bar"><div class="wrap"><div id="sum" aria-live="polite"></div><button type="button" class="btn alt" id="back" hidden>← ${T("Kthehu")}</button><button type="button" class="btn" id="go"></button></div></div>`;
+    let view = 1; // hapi aktual: 1 shërbimi, 2 data/ora, 3 emri
+    const stepEl = () => $(["c1", "c2", "c3"][view - 1]);
 
     function draw() {
       $("sum").innerHTML = svc ? `<b>${[esc(nameOf(svc)), price(svc, cur)].filter(Boolean).join(" · ")}</b>${time === null ? T("Zgjidh ditën dhe orën") : `<span class="when">${CALENDAR}${esc(nice(date))} • ${hm(time)}</span>`}` : `<b>${T("Zgjidh shërbimin")}</b>`;
-      $("go").disabled = !(svc && time !== null);
+      $("go").disabled = view === 1 ? !svc : !(svc && time !== null);
+      $("go").innerHTML = view < 3 ? `${T("Vazhdo")} <span aria-hidden="true">→</span>` : `${T("Rezervo")} <span aria-hidden="true">→</span>`;
+      $("back").hidden = view === 1;
       app.querySelector(".bar").classList.toggle("ready", !!(svc && time !== null));
       $("svcs").innerHTML = biz.services.length ? biz.services.map((s, i) =>
         `<button type="button" class="row" data-s="${esc(s.id)}" aria-pressed="${svc === s}"><i class="ico">${ICONS[iconOf(s, i, slug)][1]}</i><span><b>${esc(nameOf(s))}</b>${s.description ? `<small class="service-description">${esc(T(s.description))}</small>` : ""}<small class="dur">${CLOCK}${+s.dur} ${MIN}</small></span><span class="p">${price(s, cur)}</span></button>`).join("")
@@ -330,6 +349,10 @@
       else if (b.dataset.d) { date = b.dataset.d; time = null; draw(); refresh(); }
       else if (b.dataset.m) { time = +b.dataset.m; draw(); }
     });
+    const goStep = n => { view = n; draw(); const el = stepEl(); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
+    $("back").onclick = () => goStep(Math.max(1, view - 1));
+    $("go").onclick = () => { if (view < 3) goStep(view + 1); else $("c3").requestSubmit(); };
+    $("c3").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); $("c3").requestSubmit(); } });
     $("c3").addEventListener("submit", async e => {
       e.preventDefault();
       const name = $("nm").value.trim(), phone = $("ph").value.trim(), err = $("err");
@@ -377,6 +400,7 @@
       ${isNew ? `<input id="n" placeholder="${T("Emri i biznesit")}" autocomplete="organization" maxlength="50">` : ""}
       <input id="tel" type="${!isNew && DEMO ? "text" : "tel"}" placeholder="${T(isNew ? "Telefoni i biznesit" : DEMO ? "Telefoni ose emri demo" : "Telefoni i biznesit")}" autocomplete="username" maxlength="40">
       <input id="pw" type="password" placeholder="${T("Fjalëkalimi (së paku 8 shenja)")}" autocomplete="${isNew ? "new-password" : "current-password"}" maxlength="72">
+      ${isNew ? `<input id="pw2" type="password" placeholder="${T("Përsërit fjalëkalimin")}" autocomplete="new-password" maxlength="72">` : ""}
       <label class="hint show"><input type="checkbox" id="see"> ${T("Shfaq fjalëkalimin")}</label>
       <div class="err" id="err" role="alert">${esc(T(msg || ""))}</div>
       <button class="btn">${T(isNew ? "Regjistro biznesin" : "Kyçu")}</button>
@@ -391,7 +415,7 @@
     };
     $("tabin").onclick = () => go(false);
     $("tabnew").onclick = () => go(true);
-    $("see").onchange = () => { $("pw").type = $("see").checked ? "text" : "password"; };
+    $("see").onchange = () => { $("pw").type = $("see").checked ? "text" : "password"; if ($("pw2")) $("pw2").type = $("pw").type; };
     if (isNew) {
       const savedCountry = saved("rez_co");
       $("co").value = savedCountry && LANG_OF[savedCountry] === lang ? savedCountry : (lang === "tr" ? "TR" : lang === "de" ? "DE" : "XK");
@@ -403,15 +427,52 @@
     }
 
     // pas hyrjes, paneli kalon në gjuhën e shtetit të biznesit
+    const finishEnter = async token => {
+      const u = new URL(location.href); u.searchParams.delete("new"); history.replaceState(null, "", u.href);
+      const own = await api("owner_data", { p_token: token }), want = LANG_OF[own.country];
+      if (want && want !== lang) window.I18N.set(want); else panel();
+    };
+    // Pas regjistrimit: ekrani me të dhënat e hyrjes, që biznesi t'i ruajë (kopjim ose foto).
+    const saveCreds = (token, name, phone, password) => {
+      app.innerHTML = hero(T("Paneli <i>i biznesit</i>"), T("Ruaji të dhënat e hyrjes")) +
+        `<main class="main"><div class="wrap"><section class="card creds">
+        <div class="creds-warn" role="alert">⚠️ ${T("Fjalëkalimi nuk mund të rikuperohet. As ne nuk e shohim. Nëse e harron, mund të vendosësh vetëm një të ri me kod, dhe vetëm me numrin e telefonit.")}</div>
+        <div class="row"><span><small>${T("Biznesi")}</small><b>${esc(name)}</b></span></div>
+        <button type="button" class="row" data-copy="${esc(phone)}"><span><small>${T("Emri i përdoruesit (telefoni)")}</small><b>${esc(phone)}</b></span><em class="badge">${T("Prek për ta kopjuar")}</em></button>
+        <button type="button" class="row" data-copy="${esc(password)}"><span><small>${T("Fjalëkalimi")}</small><b id="credpw">${esc(password)}</b></span><em class="badge">${T("Prek për ta kopjuar")}</em></button>
+        <div class="creds-acts"><button type="button" class="btn" id="credcopy">📋 ${T("Kopjo të gjitha")}</button><button type="button" class="btn alt" id="credimg">${T("Ruaje si foto")}</button></div>
+        <label class="hint show"><input type="checkbox" id="credok"> ${T("I kam ruajtur të dhënat")}</label>
+        <button type="button" class="btn" id="credgo" disabled>${T("Vazhdo te paneli")} →</button></section>${note}</div></main>`;
+      app.querySelectorAll("[data-copy]").forEach(el => el.onclick = async () => { try { await navigator.clipboard.writeText(el.dataset.copy); toast(T("U kopjua ✓")); } catch (e) { toast(T("Nuk u kopjua. Bëj foto të ekranit.")); } });
+      $("credok").onchange = () => { $("credgo").disabled = !$("credok").checked; };
+      $("credcopy").onclick = async () => {
+        const txt = `${name}\n${T("Emri i përdoruesit (telefoni)")}: ${phone}\n${T("Fjalëkalimi")}: ${password}`;
+        try { await navigator.clipboard.writeText(txt); toast(T("U kopjua ✓")); } catch (e) { toast(T("Nuk u kopjua. Bëj foto të ekranit.")); }
+      };
+      $("credimg").onclick = () => {
+        const c = document.createElement("canvas"), W = 900, H = 520; c.width = W; c.height = H;
+        const g = c.getContext("2d");
+        g.fillStyle = "#fffdf9"; g.fillRect(0, 0, W, H); g.fillStyle = "#1f4535"; g.fillRect(0, 0, W, 16);
+        g.fillStyle = "#1f2a24"; g.font = "600 40px Georgia,serif"; g.fillText(name.slice(0, 34), 50, 90);
+        g.fillStyle = "#6f776f"; g.font = "600 22px sans-serif"; g.fillText(T("Emri i përdoruesit (telefoni)"), 50, 160);
+        g.fillStyle = "#1f2a24"; g.font = "700 38px sans-serif"; g.fillText(phone, 50, 210);
+        g.fillStyle = "#6f776f"; g.font = "600 22px sans-serif"; g.fillText(T("Fjalëkalimi"), 50, 275);
+        g.fillStyle = "#1f2a24"; g.font = "700 38px monospace"; g.fillText(password, 50, 325);
+        g.fillStyle = "#b45309"; g.font = "600 19px sans-serif"; g.fillText("⚠ " + T("Fjalëkalimi nuk mund të rikuperohet."), 50, 400);
+        g.fillStyle = "#6f776f"; g.font = "16px sans-serif"; g.fillText(location.origin === "null" ? "" : location.origin, 50, 470);
+        const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "te-dhenat-e-hyrjes.png"; a.click();
+        toast(T("Fotoja u ruajt ✓"));
+      };
+      $("credgo").onclick = () => finishEnter(token).catch(x => toast(T(x.message)));
+    };
     const enter = async (kind, args) => {
       try {
         const r = await api(kind, args);
         sessionStorage.setItem(TK, r.token);
-        const u = new URL(location.href); u.searchParams.delete("new"); history.replaceState(null, "", u.href);
-        const own = await api("owner_data", { p_token: r.token }), want = LANG_OF[own.country];
-        if (want && want !== lang) window.I18N.set(want); else panel();
+        if (kind === "register") return saveCreds(r.token, args.p_name, args.p_phone, args.p_password);
+        await finishEnter(r.token);
       }
-      catch (x) { $("err").textContent = T(x.message); }
+      catch (x) { const e = $("err"); if (e) e.textContent = T(x.message); }
     };
     if ($("forgot")) $("forgot").onclick = () => forgot();
     if ($("demoin")) $("demoin").onclick = () => enter("demo_login", {});
@@ -424,6 +485,7 @@
       if (p_phone.replace(/\D/g, "").length < 8) return bad("Shkruaj telefonin e biznesit.");
       if (p_password.length < 8) return bad("Fjalëkalimi duhet së paku 8 shenja.");
       if (!isNew) return enter("login", { p_phone, p_password });
+      if ($("pw2").value !== p_password) { $("pw2").focus(); return bad("Fjalëkalimet nuk përputhen."); }
       enter("register", { p_name, p_password, p_phone, p_country: $("co").value });
     };
   }
@@ -434,7 +496,8 @@
       `<main class="main"><div class="wrap"><form class="card" id="f" novalidate>
       ${sent ? `<p class="hint">${sent.demo_code ? T("Demo: kodi yt është") + " <b>" + esc(sent.demo_code) + "</b>" : T(window.CONFIG.SMS ? "Nëse numri përputhet, do ta marrësh kodin me SMS." : "Nëse numri përputhet, do ta marrësh kodin në WhatsApp.")}</p>
       <input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="${T("Kodi 6-shifror")}" maxlength="6">
-      <input id="pw" type="password" autocomplete="new-password" placeholder="${T("Fjalëkalimi i ri (së paku 8 shenja)")}" maxlength="72">`
+      <input id="pw" type="password" autocomplete="new-password" placeholder="${T("Fjalëkalimi i ri (së paku 8 shenja)")}" maxlength="72">
+      <input id="pw2" type="password" autocomplete="new-password" placeholder="${T("Përsërit fjalëkalimin")}" maxlength="72">`
       : `<input id="tel" type="tel" autocomplete="tel" placeholder="${T("Telefoni i biznesit")}" maxlength="20">`}
       <div class="err" id="err" role="alert"></div>
       <button class="btn">${T(sent ? "Ruaj fjalëkalimin" : "Merr kodin")}</button>
@@ -451,22 +514,12 @@
           if (DEMO && !r.demo_code) return void ($("err").textContent = T("Ky numër nuk gjendet."));
           forgot(tel, r);
         } else {
+          if ($("pw2").value !== $("pw").value) return void ($("err").textContent = T("Fjalëkalimet nuk përputhen."));
           const r = await api("reset_password", { p_phone: phone, p_code: $("code").value.trim(), p_password: $("pw").value });
           sessionStorage.setItem(TK, r.token); panel();
         }
       } catch (x) { $("err").textContent = T(x.message); }
     };
-  }
-
-  // Paddle ngarkohet vetëm kur biznesi klikon "Paguaj".
-  async function payByCard(slug) {
-    const C = window.CONFIG;
-    if (!window.Paddle) {
-      await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.paddle.com/paddle/v2/paddle.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
-      if (C.PADDLE_TEST) Paddle.Environment.set("sandbox");
-      Paddle.Initialize({ token: C.PADDLE_TOKEN, eventCallback: e => { if (e.name === "checkout.completed") setTimeout(() => location.reload(), 5000); } });
-    }
-    Paddle.Checkout.open({ items: [{ priceId: C.PADDLE_PRICE, quantity: 1 }], customData: { slug }, settings: { locale: lang === "tr" ? "tr" : lang === "de" ? "de" : "en" } });
   }
 
   // Kur ndërron dita, paneli rifreskohet vetë që "Agjenda sot" të tregojë ditën e re.
@@ -554,6 +607,7 @@
     catch (e) { sessionStorage.removeItem(TK); return auth(e.message); }
     let ig = ""; try { ig = igUser(await api("get_instagram", { p_slug: b.slug })); } catch (e) {}
     let buf = 0; try { buf = Math.max(0, Math.min(120, +(await api("get_buffer", { p_slug: b.slug })) || 0)); } catch (e) {}
+    let chatUnread = 0; try { chatUnread = +(await api("support_thread", { p_token: getT(), p_mark: false })).unread || 0; } catch (e) {}
     const link = location.origin === "null" ? location.href.split("?")[0] : location.origin + location.pathname.replace(/index\.html$/, "");
     // Online (domain real): linku i shkurtër /emri. Lokalisht ose në demo mbetet ?b=emri.
     const shortOk = /^https?:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\])/.test(location.hostname) && !forced;
@@ -596,13 +650,12 @@
     app.innerHTML = hero(esc(b.name), left === null ? T("Paneli i biznesit") : left < 0 ? T("Abonimi ka skaduar") : T("Ditë të mbetura") + ": " + left, b.name, b.photo) +
       `<main class="main"><div class="wrap">
       ${left !== null && left < 0 ? `<section class="card"><div class="err">${T("Klientët nuk mund të rezervojnë derisa të paguhet abonimi (13€ në muaj).")}</div></section>` : ""}
-      ${left !== null && left <= 3 && window.CONFIG.PADDLE_TOKEN && window.CONFIG.PADDLE_PRICE ? `<section class="card center"><h2 class="mid">${T("Abonimi")}</h2><p>${T("13€ në muaj. Klientët tuaj nuk paguajnë asgjë.")}</p><button type="button" class="btn" id="pay">${T("Paguaj me kartë")}</button>${DEMO ? `<p class="hint">${T("Demo: pa para të vërteta. Butoni del kur mbeten 3 ditë ose më pak.")}</p>` : ""}</section>` : ""}
-      ${left !== null && left <= 3 && window.CONFIG.BANK_IBAN ? `<section class="card"><h2>${T("Paguaj me bankë")}</h2>
+      ${left !== null && left <= 7 && window.CONFIG.BANK_IBAN ? `<section class="card"><h2>${T("Paguaj me bankë")}</h2>
         ${[["Marrësi", window.CONFIG.BANK_NAME || "—"], ["IBAN", window.CONFIG.BANK_IBAN || "—"], ["Shuma", "13 €"], ["Përshkrimi", b.name + " " + b.phone]].map(([k, v]) => `<div class="row"><span><small>${T(k)}</small><b>${esc(v)}</b></span></div>`).join("")}
         <p class="hint">${T("Abonimi aktivizohet pasi të arrijë pagesa në bankë.")}</p></section>` : ""}
       ${b.blocked ? `<section class="card"><div class="err">${T("Llogaria është ndalur. Kontakto platformën.")}</div></section>` : b.approved === false ? `<section class="card"><p class="hint center">${T("Biznesi pret miratimin. Klientët do të mund të rezervojnë pasi të miratohet.")}</p></section>` : ""}
       <section id="notifs"></section>
-      <nav class="jump">${[["seca", "Agjenda sot"], ["secb", "Rezervimet"], ["cal", "Kalendari"], ["fs", "Shërbimet"], ["fh", "Orari"], ["fb", "Blloko orar"], ["prof", "Profili"]].map(([id, t]) => `<button type="button" class="chip" data-go="${id}">${T(t)}${id === "secb" && todayCount ? ` <b class="count">${todayCount}</b>` : ""}</button>`).join("")}</nav>
+      <nav class="jump">${[["seca", "Agjenda sot"], ["secb", "Rezervimet"], ["cal", "Kalendari"], ["fs", "Shërbimet"], ["fh", "Orari"], ["fb", "Blloko orar"], ["chat", "Ndihmë"], ["prof", "Profili"]].map(([id, t]) => `<button type="button" class="chip" data-go="${id}">${T(t)}${id === "secb" && todayCount ? ` <b class="count">${todayCount}</b>` : ""}${id === "chat" && chatUnread ? ` <b class="count" id="chatbadge">${chatUnread}</b>` : ""}</button>`).join("")}</nav>
       <section data-page="seca" class="card" id="seca"><h2>${T("Agjenda sot")}</h2><p class="hint">${esc(nice(today()))} ${today().slice(0, 4)}</p><button type="button" class="btn alt" id="notif">🔔 ${T(notifyOn ? "Njoftimet janë aktive · Provo" : "Aktivizo njoftimet")}</button><p class="hint" id="notifmsg">${T("Njoftimet vijnë sa kohë paneli është i hapur.")}</p>${agenda.length ? agenda.map(agendaRow).join("") : `<p class="hint">${T("Nuk ka termine të aprovuara për sot.")}</p>`}</section>
 
       <section data-page="prof" class="card identity-card"><h2>${T("Identiteti i biznesit")}</h2>
@@ -625,6 +678,10 @@
         <input id="url" readonly value="${esc(url)}">
         <button class="btn" id="copy">${T("Kopjo linkun")}</button><a class="btn alt" href="${esc(url)}" target="_blank">${T("Hape faqen")}</a></section>
 
+      <section data-page="chat" class="card chat-card" id="chat"><h2>${T("Ke nevojë për ndihmë?")}</h2><p class="hint">${T("Na shkruaj problemin dhe, nëse do, ngarko një foto ose screenshot që ta shohim. Të përgjigjemi këtu.")}</p>
+        <div class="chat-thread" id="chatthread" aria-live="polite"></div>
+        <div class="chat-preview" id="chatprev" hidden><img id="chatprevimg" alt=""><button type="button" class="chip" id="chatprevx">${T("Hiq")}</button></div>
+        <form id="chatform" class="chat-form"><textarea id="chatmsg" rows="2" maxlength="1000" placeholder="${T("Shkruaj problemin...")}"></textarea><label class="chip chat-photo" title="${T("Ngarko foto")}">${T("Foto")}<input type="file" id="chatfile" accept="image/*" hidden></label><button class="btn" id="chatsend">${T("Dërgo")}</button></form><div class="err" id="chaterr" role="alert"></div></section>
       <section data-page="cal" class="card" id="cal"><h2>${T("Kalendari")}</h2><p class="hint">${T("Prek një ditë për të parë terminet.")}</p><div class="cal-nav"><button type="button" class="chip" id="calprev" aria-label="‹">‹</button><b id="caltitle"></b><button type="button" class="chip" id="calnext" aria-label="›">›</button></div><div class="cal-grid" id="calgrid"></div>
         <p class="hint cal-legend"><i class="cal-key free"></i>${T("E lirë")} <i class="cal-key busy"></i>${T("E zënë")} <i class="cal-key off"></i>${T("Pushim")}</p><div id="caldet"></div></section>
       <section data-page="secb" class="card" id="secb"><h2>${T("Rezervimet")}</h2>${demoBookings ? `<p class="hint">${T("Këto janë rezervime shembull. Detajet e klientëve nuk shfaqen; në demo disa orare mund të duken të zëna.")}</p><button type="button" class="btn alt" id="cleardemo">${T("Hiq rezervimet shembull")}</button>` : ""}<h3 class="sub">${T("Sot")} <b class="count">${todayCount}</b></h3>${todays.length ? todays.map(bookingRow).join("") : `<p class="hint">${T("Sot nuk ka rezervime.")}</p>`}
@@ -720,15 +777,52 @@
     $("out").onclick = async () => {
       notifOpen = false; document.title = baseTitle; try { await api("logout", { p_token: getT() }); } catch (e) {} sessionStorage.removeItem(TK); auth(); };
     if ($("cleardemo")) $("cleardemo").onclick = () => confirm(T("T'i fshij të gjitha rezervimet shembull?")) && run("clear_demo_bookings", {});
-    if ($("pay")) $("pay").onclick = async () => {
-      if (DEMO) { await run("demo_pay", {}); return; }
-      try { await payByCard(b.slug); } catch (e) { alert(T("Gabim në lidhje.")); }
-    };
     // Çdo seksion është faqe më vete; faqja e zgjedhur mbahet mend edhe pas rifreskimit.
+    // Biseda me adminin e platformës.
+    const fmtAt = iso => { try { const d = new Date(iso); return d.toLocaleDateString("sv").slice(5) + " " + d.toTimeString().slice(0, 5); } catch (e) { return ""; } };
+    let chatTimer = 0;
+    async function loadChat(scroll) {
+      const box = $("chatthread"); if (!box) return;
+      try {
+        const r = await api("support_thread", { p_token: getT(), p_mark: true });
+        const stick = scroll || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+        box.innerHTML = r.messages.length ? r.messages.map(m => `<div class="msg ${m.from_admin ? "in" : "out"}">${m.image ? `<img class="chat-img" src="${esc(m.image)}" alt="">` : ""}${m.body ? `<span>${esc(m.body)}</span>` : ""}<small>${m.from_admin ? T("Rezervation") + " · " : ""}${esc(fmtAt(m.at))}</small></div>`).join("") : `<p class="hint">${T("Ende nuk ka mesazhe.")}</p>`;
+        box.querySelectorAll(".chat-img").forEach(i => i.onclick = () => i.classList.toggle("big"));
+        if (stick) box.scrollTop = box.scrollHeight;
+        const bd = $("chatbadge"); if (bd) bd.remove();
+      } catch (e) { box.innerHTML = `<p class="hint">${T("Mesazhet nuk u ngarkuan.")}</p>`; }
+      clearInterval(chatTimer);
+      chatTimer = setInterval(() => { if (!document.hidden && $("chatthread") && !$("chat").hidden) loadChat(false); else if (!$("chatthread")) clearInterval(chatTimer); }, 5000);
+    }
+    // Foto për problemin: zvogëlohet në shfletues (maks. 1000px, JPEG) para dërgimit.
+    let chatImg = null;
+    const shrinkWide = async file => {
+      const bmp = await createImageBitmap(file), k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+      for (const q of [0.78, 0.65, 0.5, 0.38]) { const u = c.toDataURL("image/jpeg", q); if (u.length <= 280000) return u; }
+      throw new Error("Foto");
+    };
+    $("chatfile").onchange = async e => {
+      const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+      try { chatImg = await shrinkWide(f); $("chatprevimg").src = chatImg; $("chatprev").hidden = false; $("chaterr").textContent = ""; }
+      catch (x) { chatImg = null; $("chatprev").hidden = true; $("chaterr").textContent = T("Kjo foto nuk mund të lexohet."); }
+    };
+    $("chatprevx").onclick = () => { chatImg = null; $("chatprev").hidden = true; };
+    $("chatform").onsubmit = async e => {
+      e.preventDefault();
+      const t = $("chatmsg").value.trim(); if (!t && !chatImg) return;
+      $("chatsend").disabled = true; $("chaterr").textContent = "";
+      try { await api("support_send", { p_token: getT(), p_body: t, p_image: chatImg }); $("chatmsg").value = ""; chatImg = null; $("chatprev").hidden = true; await loadChat(true); }
+      catch (x) { $("chaterr").textContent = T(x.message); }
+      $("chatsend").disabled = false;
+    };
+    $("chatmsg").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("chatform").requestSubmit(); } };
     const showPage = id => {
       try { sessionStorage.setItem("rez_page", id); } catch (e) {}
       app.querySelectorAll("[data-page]").forEach(el => el.hidden = el.dataset.page !== id);
       app.querySelectorAll("[data-go]").forEach(el => el.setAttribute("aria-pressed", el.dataset.go === id));
+      if (id === "chat") loadChat(true);
     };
     app.querySelectorAll("[data-go]").forEach(el => el.onclick = () => showPage(el.dataset.go));
     showPage(sessionStorage.getItem("rez_page") || "seca");
@@ -843,7 +937,7 @@
   }
 
   // Linku i shkurtër: https://domaini.com/emri-i-biznesit (Vercel e shërben index.html, shih vercel.json).
-  const pathSlug = (/^\/([a-z0-9][a-z0-9-]{1,60})\/?$/.exec(location.pathname) || [])[1];
+  const pathSlug = (/^\/((?!rent\/?$)[a-z0-9][a-z0-9-]{1,60})\/?$/.exec(location.pathname) || [])[1];
   if (qs.get("b")) booking(qs.get("b"));
   else if (pathSlug && !qs.has("panel")) booking(pathSlug);
   else if (qs.has("panel")) panel();

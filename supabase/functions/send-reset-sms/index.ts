@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
     const sms = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${env("TWILIO_SID")}/Messages.json`, {
       method: "POST",
       headers: { Authorization: "Basic " + btoa(env("TWILIO_SID") + ":" + env("TWILIO_TOKEN")) },
-      body: new URLSearchParams({ To: "+" + row.to, From: env("TWILIO_FROM"), Body: "Rezervo Online: " + row.code }),
+      body: new URLSearchParams({ To: "+" + row.to, From: env("TWILIO_FROM"), Body: "Rezervation: " + row.code }),
     });
     if (!sms.ok) console.error("SMS dështoi", sms.status, await sms.text());
   }

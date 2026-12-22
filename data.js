@@ -252,6 +252,39 @@
           total: bk.length, pending: n("pending"), done: n("approved"), cancelled: n("cancelled") };
       });
     },
+    // ---- Biseda biznes <-> admin (demo: ruhet te biznesi, b.support) ----
+    support_send(db, { p_token, p_body, p_image }) {
+      const b = db[p_token] || fail("Kyçu sërish."), t = String(p_body || "").trim(), im = p_image || null;
+      if (t.length > 1000 || (t.length < 1 && !im)) fail("Shkruaj një mesazh ose shto një foto.");
+      (b.support = b.support || []).push({ from_admin: false, body: t, image: im, at: new Date().toISOString(), rb: true, ra: false });
+      return {};
+    },
+    support_thread(db, { p_token, p_mark }) {
+      const b = db[p_token] || fail("Kyçu sërish."), m = b.support || [];
+      const unread = m.filter(x => x.from_admin && !x.rb).length;
+      if (p_mark !== false) m.forEach(x => { if (x.from_admin) x.rb = true; });
+      return { unread: p_mark !== false ? 0 : unread, messages: m.slice(-100).map(x => ({ from_admin: x.from_admin, body: x.body, image: x.image || null, at: x.at })) };
+    },
+    admin_support_summary(db, { p_token }) {
+      if (p_token !== "demo-admin") fail("Kyçu sërish.");
+      return Object.values(db).filter(b => (b.support || []).length).map(b => {
+        const m = b.support, last = m[m.length - 1];
+        return { name: b.name, slug: b.slug, unread: m.filter(x => !x.from_admin && !x.ra).length, last_body: last.body, last_at: last.at };
+      }).sort((a, c) => c.unread - a.unread || (a.last_at < c.last_at ? 1 : -1));
+    },
+    admin_support_thread(db, { p_token, p_slug }) {
+      if (p_token !== "demo-admin") fail("Kyçu sërish.");
+      const b = db[p_slug] || fail("Ky biznes nuk ekziston.");
+      (b.support || []).forEach(x => { if (!x.from_admin) x.ra = true; });
+      return (b.support || []).slice(-200).map(x => ({ from_admin: x.from_admin, body: x.body, image: x.image || null, at: x.at }));
+    },
+    admin_support_reply(db, { p_token, p_slug, p_body }) {
+      if (p_token !== "demo-admin") fail("Kyçu sërish.");
+      const b = db[p_slug] || fail("Ky biznes nuk ekziston."), t = String(p_body || "").trim();
+      if (t.length < 1 || t.length > 1000) fail("Mesazhi duhet të ketë 1 deri 1000 shenja.");
+      (b.support = b.support || []).push({ from_admin: true, body: t, at: new Date().toISOString(), rb: false, ra: true });
+      return {};
+    },
     admin_action(db, { p_token, p_slug, p_action }) {
       if (p_token !== "demo-admin") fail("Kyçu sërish.");
       const b = db[p_slug] || fail("Ky biznes nuk ekziston.");
