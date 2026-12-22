@@ -120,7 +120,7 @@ begin
   select * into b from rent_businesses where _tail(phone) = _tail(p_phone) for update;
   if b.id is null then return json_build_object('error', 'Numri ose fjalëkalimi është gabim.'); end if;
   if b.locked_until > now() then return json_build_object('error', 'Shumë tentime. Provo pas 15 minutash.'); end if;
-  if b.pass_hash <> crypt(p_password, b.pass_hash) then
+  if b.pass_hash is distinct from crypt(p_password, b.pass_hash) then
     update rent_businesses set fails = case when fails >= 4 then 0 else fails + 1 end,
       locked_until = case when fails >= 4 then now() + interval '15 minutes' end where id = b.id;
     return json_build_object('error', 'Numri ose fjalëkalimi është gabim.');
