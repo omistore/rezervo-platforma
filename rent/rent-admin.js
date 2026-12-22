@@ -14,7 +14,8 @@
   const MON = ["jan", "shk", "mar", "pri", "maj", "qer", "kor", "gus", "sht", "tet", "nën", "dhj"];
   const short = s => { const d = new Date(s + "T12:00:00"); return d.getDate() + " " + MON[d.getMonth()]; };
   const hero = sub => `<header class="hero"><div class="wrap"><h1>Admin <i>Rent a Car</i></h1><p>${sub}</p></div></header>`;
-  let filter = "all", search = "";
+  let filter = "all", search = "", openChat = null, chatInfo = {};
+  const fmtAt = iso => { try { const d = new Date(iso); return d.toLocaleDateString("sv").slice(5) + " " + d.toTimeString().slice(0, 5); } catch (e) { return ""; } };
 
   function login(msg) {
     app.innerHTML = hero("Vetëm për pronarin e platformës") + `<main class="main"><div class="wrap"><form class="card" id="f">
@@ -65,7 +66,10 @@
     const sum = f => S.reduce((a, s) => a + f(s), 0);
     const soon = list.filter(b => state(b) === "active" && daysLeft(b) !== null && daysLeft(b) <= 3).length;
     const news = [[count("pending"), "kompani presin miratimin tënd"], [soon, "abonime skadojnë brenda 3 ditësh"], [count("expired"), "abonime kanë skaduar"],
-      [sum(s => s.pending), "kërkesa rezervimi presin aprovimin e kompanive"], [sum(s => s.pickups), "marrje makinash sot"], [sum(s => s.returns), "kthime makinash sot"]].filter(x => x[0]);
+      [unreadChats, "mesazhe të palexuara nga kompanitë"], [sum(s => s.pending), "kërkesa rezervimi presin aprovimin e kompanive"], [sum(s => s.pickups), "marrje makinash sot"], [sum(s => s.returns), "kthime makinash sot"]].filter(x => x[0]);
+    try { chatInfo = {}; (await api("rent_admin_support_summary", { p_token: token() })).forEach(c => chatInfo[c.slug] = c); } catch (e) {}
+    let thread = []; if (openChat) { try { thread = await api("rent_admin_support_thread", { p_token: token(), p_slug: openChat }); } catch (e) { openChat = null; } }
+    const unreadChats = Object.values(chatInfo).reduce((a, c) => a + (+c.unread || 0), 0);
     document.title = (count("pending") ? "(" + count("pending") + ") " : "") + "Admin · Rent a Car";
 
     app.innerHTML = hero(`${list.length} kompani · ${count("pending")} presin miratim · ${count("active")} aktive`) + `<main class="main"><div class="wrap">
@@ -100,7 +104,8 @@
           ${b.blocked ? `<button type="button" class="chip ok" data-act="unblock" data-s="${esc(b.slug)}" title="Hap sërish rezervimet">Zhblloko</button>` : `<button type="button" class="chip no" data-act="block" data-s="${esc(b.slug)}" title="Ndalon rezervimet për këtë kompani">Ndalo</button>`}
           <button type="button" class="chip" data-act="month" data-s="${esc(b.slug)}" title="Zgjat abonimin me 1 muaj pasi të ketë paguar">+1 muaj (pagoi)</button>
           <a class="chip" target="_blank" rel="noopener" href="${esc(waLink(b))}" title="Hap WhatsApp me mesazhin gati">Njofto në WhatsApp</a>
-          <a class="chip" target="_blank" href="index.html?c=${esc(b.slug)}">Faqja e klientit</a></div></section>`;
+          <button type="button" class="chip" data-chat="${esc(b.slug)}">Mesazhe${chatInfo[b.slug] && +chatInfo[b.slug].unread ? ` <b class="count">${+chatInfo[b.slug].unread}</b>` : ""}</button>
+          <a class="chip" target="_blank" href="index.html?c=${esc(b.slug)}">Faqja e klientit</a></div>${openChat === b.slug ? `<div class="chat-thread" id="adminthread">${thread.length ? thread.map(m => `<div class="msg ${m.from_admin ? "out" : "in"}"><span>${esc(m.body)}</span><small>${esc(fmtAt(m.at))}</small></div>`).join("") : "<p class=\"hint\">Asnjë mesazh.</p>"}</div><form class="chat-form" id="areplyform"><textarea id="areply" rows="2" maxlength="1000" placeholder="Përgjigju..."></textarea><button class="btn">Dërgo</button></form><div class="err" id="areplyerr" role="alert"></div>` : ""}</section>`;
       }).join("") : `<p class="hint center">Asnjë kompani këtu.</p>`;
     };
     draw();
@@ -108,12 +113,16 @@
     app.querySelector("main").onclick = async e => {
       const el = e.target.closest("button"); if (!el) return;
       if (el.dataset.filter) { filter = el.dataset.filter; return render(); }
+      if (el.dataset.chat) { openChat = openChat === el.dataset.chat ? null : el.dataset.chat; const y = scrollY; await render(); scrollTo(0, y); return; }
       if (!el.dataset.act) return;
       const ask = { block: "Ta ndaloj këtë kompani? Klientët s'do të mund të rezervojnë.", month: "Ta zgjat abonimin me 1 muaj?" }[el.dataset.act];
       if (ask && !confirm(ask)) return;
       try { await api("rent_admin_action", { p_token: token(), p_slug: el.dataset.s, p_action: el.dataset.act }); const y = scrollY; await render(); scrollTo(0, y); }
       catch (x) { alert(x.message); }
     };
+    if ($("areplyform")) $("areplyform").onsubmit = async e => { e.preventDefault(); const t = $("areply").value.trim(); if (!t) return;
+      try { await api("rent_admin_support_reply", { p_token: token(), p_slug: openChat, p_body: t }); const y = scrollY; await render(); scrollTo(0, y); } catch (x) { $("areplyerr").textContent = x.message; } };
+    const th = $("adminthread"); if (th) th.scrollTop = th.scrollHeight;
     $("out").onclick = () => { sessionStorage.removeItem(TK); login(); };
   }
   render();

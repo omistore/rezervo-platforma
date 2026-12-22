@@ -330,3 +330,78 @@ grant execute on function rent_register(text, text, text, text), rent_login(text
   rent_admin_list(uuid), rent_admin_action(uuid, text, text) to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- ---------- Chat "Ndihmë": biznesi <-> admini ----------
+create table if not exists rent_support_messages (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references rent_businesses on delete cascade,
+  from_admin boolean not null default false,
+  body text not null check (length(body) between 1 and 1000),
+  created_at timestamptz not null default now(),
+  read_by_admin boolean not null default false,
+  read_by_business boolean not null default false
+);
+create index if not exists rent_support_biz_idx on rent_support_messages (business_id, created_at);
+alter table rent_support_messages enable row level security;
+revoke all on rent_support_messages from anon, authenticated;
+
+create or replace function rent_support_send(p_token uuid, p_body text) returns json
+language plpgsql security definer set search_path = public as $$
+declare v uuid := _rent_auth(p_token); t text := trim(coalesce(p_body, ''));
+begin
+  if length(t) < 1 or length(t) > 1000 then raise exception 'Shkruaj një mesazh.'; end if;
+  if (select count(*) from rent_support_messages where business_id = v and not from_admin and created_at > now() - interval '1 hour') >= 20
+    then raise exception 'Shumë mesazhe për pak kohë. Provo më vonë.'; end if;
+  insert into rent_support_messages (business_id, from_admin, body, read_by_business) values (v, false, t, true);
+  return '{}';
+end $$;
+
+create or replace function rent_support_thread(p_token uuid, p_mark boolean default true) returns json
+language plpgsql security definer set search_path = public as $$
+declare v uuid := _rent_auth(p_token); u int;
+begin
+  select count(*) into u from rent_support_messages where business_id = v and from_admin and not read_by_business;
+  if p_mark then update rent_support_messages set read_by_business = true where business_id = v and from_admin and not read_by_business; end if;
+  return json_build_object('unread', case when p_mark then 0 else u end,
+    'messages', (select coalesce(json_agg(json_build_object('from_admin', m.from_admin, 'body', m.body, 'at', m.created_at) order by m.created_at), '[]')
+                 from (select * from rent_support_messages where business_id = v order by created_at desc limit 100) m));
+end $$;
+
+create or replace function rent_admin_support_summary(p_token uuid) returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _admin(p_token);
+  return (select coalesce(json_agg(json_build_object('slug', b.slug, 'unread',
+      (select count(*) from rent_support_messages m where m.business_id = b.id and not m.from_admin and not m.read_by_admin),
+      'total', (select count(*) from rent_support_messages m where m.business_id = b.id))), '[]')
+    from rent_businesses b where exists (select 1 from rent_support_messages m where m.business_id = b.id));
+end $$;
+
+create or replace function rent_admin_support_thread(p_token uuid, p_slug text) returns json
+language plpgsql security definer set search_path = public as $$
+declare v uuid;
+begin
+  perform _admin(p_token);
+  select id into v from rent_businesses where slug = p_slug;
+  if v is null then raise exception 'Ky biznes nuk ekziston.'; end if;
+  update rent_support_messages set read_by_admin = true where business_id = v and not from_admin and not read_by_admin;
+  return (select coalesce(json_agg(json_build_object('from_admin', m.from_admin, 'body', m.body, 'at', m.created_at) order by m.created_at), '[]')
+          from (select * from rent_support_messages where business_id = v order by created_at desc limit 200) m);
+end $$;
+
+create or replace function rent_admin_support_reply(p_token uuid, p_slug text, p_body text) returns json
+language plpgsql security definer set search_path = public as $$
+declare v uuid; t text := trim(coalesce(p_body, ''));
+begin
+  perform _admin(p_token);
+  select id into v from rent_businesses where slug = p_slug;
+  if v is null then raise exception 'Ky biznes nuk ekziston.'; end if;
+  if length(t) < 1 or length(t) > 1000 then raise exception 'Mesazhi duhet të ketë 1 deri 1000 shenja.'; end if;
+  insert into rent_support_messages (business_id, from_admin, body, read_by_admin) values (v, true, t, true);
+  return '{}';
+end $$;
+
+grant execute on function rent_support_send(uuid, text), rent_support_thread(uuid, boolean), rent_admin_support_summary(uuid),
+  rent_admin_support_thread(uuid, text), rent_admin_support_reply(uuid, text, text) to anon, authenticated;
+
+notify pgrst, 'reload schema';

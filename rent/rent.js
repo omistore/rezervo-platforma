@@ -179,7 +179,7 @@
   async function panel() {
     const tok = () => localStorage.getItem(TKEY), PH = {};
     if (!tok()) return auth();
-    let page = sessionStorage.getItem("rent_page") || "today";
+    let page = sessionStorage.getItem("rent_page") || "today", chatUnread = 0, chatTimer = 0;
     const refresh = async () => { STORE = await api("rent_owner_data", { p_token: tok() }); STORE.cars.forEach(c => { c.price = +c.price; if (PH[c.id]) c.photos = PH[c.id]; }); CUR_SLUG = STORE.slug; };
     const render = async () => {
       if (page === "cars" && STORE.cars.some(c => (c.photos || []).length < c.nphotos)) {
@@ -188,7 +188,8 @@
       const db = load();
       const carName = id => (db.cars.find(c => c.id === id) || { name: "—" }).name;
       const pend = db.bookings.filter(b => b.status === "pending").length;
-      const PAGES = [["today", "Sot"], ["bk", "Rezervimet"], ["cars", "Makinat"], ["cal", "Kalendari"], ["blk", "Blloko datat"], ["pay", "Abonimi"], ["link", "Linku"]];
+      if (page !== "chat") { try { chatUnread = +(await api("rent_support_thread", { p_token: tok(), p_mark: false })).unread || 0; } catch (e) { chatUnread = 0; } }
+      const PAGES = [["today", "Sot"], ["bk", "Rezervimet"], ["cars", "Makinat"], ["cal", "Kalendari"], ["blk", "Blloko datat"], ["pay", "Abonimi"], ["chat", "Ndihmë"], ["link", "Linku"]];
       const bkRow = b => {
         const car = db.cars.find(c => c.id === b.carId), n = daysBetween(b.from, b.to), total = car ? n * car.price : 0;
         const msg = `Përshëndetje ${b.client}! Rezervimi juaj për ${carName(b.carId)} (${nice(b.from)} → ${nice(b.to)}) u aprovua. Ju falënderojmë! — ${db.name}`;
@@ -246,13 +247,16 @@
           ${db.active_until ? `<p class="hint">${T("Aktiv deri")}: <b>${esc(nice(db.active_until))}</b></p>` : ""}
           <h3 class="rent-h3">${T("Paguaj me bankë")}</h3>
           ${has ? rows.map(([k, v]) => `<div class="row"><span><small>${T(k)}</small><b>${esc(v)}</b></span><span class="acts"><button type="button" class="chip" data-copy="${esc(v)}" title="${T("Kopjo")}">${T("Kopjo")}</button></span></div>`).join("")
-            + `<p class="hint">${T("Abonimi aktivizohet pasi të arrijë pagesa në bankë.")}</p>` : `<p class="hint">${T("Të dhënat e bankës nuk janë vendosur ende. Kontakto administratorin e platformës.")}</p>`}`; })(),
+            + `<p class="hint">${T("Abonimi aktivizohet pasi të arrijë pagesa në bankë.")}</p>` : `<p class="hint">${T("Shkruaji adminit te Ndihmë dhe ai të dërgon llogarinë bankare për pagesën.")}</p><button type="button" class="btn" data-go="chat">${T("Hap Ndihmë")}</button>`}`; })(),
+        chat: `<h2>${T("Ke nevojë për ndihmë?")}</h2><p class="hint">${T("Na shkruaj problemin ose kërko llogarinë bankare për pagesën. Të përgjigjemi këtu.")}</p>
+          <div class="chat-thread" id="chatthread" aria-live="polite"></div>
+          <form id="chatform" class="chat-form"><textarea id="chatmsg" rows="2" maxlength="1000" placeholder="${T("Shkruaj mesazhin...")}"></textarea><button class="btn" id="chatsend">${T("Dërgo")}</button></form><div class="err" id="chaterr" role="alert"></div>`,
         link: `<h2>${T("Linku yt për bio")}</h2><input id="url" readonly value="${esc(location.origin + location.pathname + "?c=" + db.slug)}"><button class="btn" id="copy">${T("Kopjo linkun")}</button><a class="btn alt" href="${withLang("?c=" + (CUR_SLUG || ""))}">${T("Hape faqen")}</a>
           <button type="button" class="btn alt" id="logout">${T("Dil")}</button>`
       }[page];
       const leftD = db.active_until ? Math.round((new Date(db.active_until + "T12:00") - new Date(todayS() + "T12:00")) / 864e5) : null;
       app.innerHTML = hero(esc(db.name), T("Paneli i biznesit") + (leftD !== null ? " · " + (leftD < 0 ? T("Abonimi ka skaduar") : T("Ditë të mbetura") + ": " + leftD) : "")) + `<main class="main booking"><div class="wrap">
-        <nav class="jump">${PAGES.map(([id, t]) => `<button type="button" class="chip" data-go="${id}" aria-pressed="${id === page}">${T(t)}${id === "bk" && pend ? ` <b class="count">${pend}</b>` : ""}</button>`).join("")}</nav>
+        <nav class="jump">${PAGES.map(([id, t]) => `<button type="button" class="chip" data-go="${id}" aria-pressed="${id === page}">${T(t)}${id === "bk" && pend ? ` <b class="count">${pend}</b>` : ""}${id === "chat" && chatUnread ? ` <b class="count">${chatUnread}</b>` : ""}</button>`).join("")}</nav>
         ${leftD !== null && leftD < 0 ? `<section class="card"><div class="err">${T("Klientët nuk mund të rezervojnë derisa të paguhet abonimi (13€ në muaj).")}</div></section>` : db.blocked ? `<section class="card"><div class="err">${T("Llogaria është ndalur. Kontakto platformën.")}</div></section>` : ""}<section class="card">${body}</section></div></main>`;
 
       const act = async (fn, args, msg) => {
@@ -262,6 +266,29 @@
       const setPhotos = async (id, arr) => { PH[id] = arr; if (!(await act("rent_set_photos", { p_id: id, p_photos: arr }, "U ruajt ✓"))) { delete PH[id]; try { await refresh(); render(); } catch (e) {} } };
       const carOf = id => load().cars.find(c => c.id === id);
       app.querySelectorAll("[data-go]").forEach(el => el.onclick = () => { page = el.dataset.go; sessionStorage.setItem("rent_page", page); render(); });
+      clearInterval(chatTimer);
+      if ($("chatthread")) {
+        const fmtAt = iso => { try { const d = new Date(iso); return d.toLocaleDateString("sv").slice(5) + " " + d.toTimeString().slice(0, 5); } catch (e) { return ""; } };
+        const loadChat = async scroll => {
+          const box = $("chatthread"); if (!box) return;
+          try {
+            const r = await api("rent_support_thread", { p_token: tok(), p_mark: true });
+            const stick = scroll || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+            box.innerHTML = r.messages.length ? r.messages.map(m => `<div class="msg ${m.from_admin ? "in" : "out"}"><span>${esc(m.body)}</span><small>${m.from_admin ? T("Admini") + " · " : ""}${esc(fmtAt(m.at))}</small></div>`).join("") : `<p class="hint">${T("Asnjë mesazh ende.")}</p>`;
+            if (stick) box.scrollTop = box.scrollHeight;
+          } catch (e) { box.innerHTML = `<p class="hint">${T("Mesazhet nuk u ngarkuan.")}</p>`; }
+        };
+        loadChat(true);
+        chatTimer = setInterval(() => { if (document.hidden || !$("chatthread")) { if (!$("chatthread")) clearInterval(chatTimer); return; } loadChat(false); }, 5000);
+        $("chatform").onsubmit = async e => {
+          e.preventDefault(); const t = $("chatmsg").value.trim(); if (!t) return;
+          $("chatsend").disabled = true; $("chaterr").textContent = "";
+          try { await api("rent_support_send", { p_token: tok(), p_body: t }); $("chatmsg").value = ""; await loadChat(true); }
+          catch (x) { $("chaterr").textContent = T(x.message); }
+          $("chatsend").disabled = false;
+        };
+        $("chatmsg").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("chatform").requestSubmit(); } };
+      }
       app.querySelectorAll("button[data-ok]").forEach(el => el.onclick = () => act("rent_set_status", { p_id: el.dataset.ok, p_status: "approved" }, "Rezervimi u aprovua ✓"));
       app.querySelectorAll("a[data-ok]").forEach(el => el.addEventListener("click", () => setTimeout(() => act("rent_set_status", { p_id: el.dataset.ok, p_status: "approved" }, "Rezervimi u aprovua · po hapet WhatsApp"), 0)));
       app.querySelectorAll("[data-back]").forEach(el => el.onclick = () => act("rent_set_status", { p_id: el.dataset.back, p_status: "pending" }, "Rezervimi u kthye në pritje."));
