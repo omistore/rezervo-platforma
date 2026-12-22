@@ -44,7 +44,7 @@
       <rect width="200" height="100" fill="url(#${id}b)"/><ellipse cx="100" cy="76" rx="88" ry="7" fill="#000" opacity=".45"/>
       <g transform="translate(0 10)"><path d="${b[0]}" fill="url(#${id}c)"/><path d="${b[1]}" fill="#0f1114" opacity=".85"/><rect x="6" y="54" width="188" height="2" fill="#000" opacity=".35"/>
       <circle cx="50" cy="58" r="14" fill="#0b0c0e"/><circle cx="50" cy="58" r="7" fill="#7b818c"/><circle cx="150" cy="58" r="14" fill="#0b0c0e"/><circle cx="150" cy="58" r="7" fill="#7b818c"/></g></svg>`; };
-  const carIco = c => `<i class="ico" style="font-style:normal;font-size:26px;overflow:hidden;width:80px;height:50px;flex:0 0 80px;border-radius:10px;display:grid;place-items:center">${c.photos && c.photos[0] ? `<img src="${esc(c.photos[0])}" alt="" style="width:100%;height:100%;object-fit:cover">` : carArt(c)}</i>`;
+  const carIco = c => `<i class="ico" style="font-style:normal;font-size:26px;overflow:hidden;width:80px;height:50px;flex:0 0 80px;border-radius:10px;display:grid;place-items:center">${c.photos && c.photos[0] ? `<img src="${esc(c.photos[0])}" alt="" style="width:100%;height:100%;object-fit:contain;background:#14161a">` : carArt(c)}</i>`;
   // Shikuesi i fotove: hapet me klik, rrëshqitet, mbyllet me ×, Esc ose klik në sfond.
   function openViewer(photos, start) {
     const ov = document.createElement("div"); ov.className = "rent-viewer"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true");
