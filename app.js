@@ -937,7 +937,7 @@
   }
 
   // Linku i shkurtër: https://domaini.com/emri-i-biznesit (Vercel e shërben index.html, shih vercel.json).
-  const pathSlug = (/^\/((?!rent\/?$)[a-z0-9][a-z0-9-]{1,60})\/?$/.exec(location.pathname) || [])[1];
+  const pathSlug = /\.github\.io$/.test(location.hostname) ? undefined : (/^\/((?!rent\/?$)[a-z0-9][a-z0-9-]{1,60})\/?$/.exec(location.pathname) || [])[1];
   if (qs.get("b")) booking(qs.get("b"));
   else if (pathSlug && !qs.has("panel")) booking(pathSlug);
   else if (qs.has("panel")) panel();
