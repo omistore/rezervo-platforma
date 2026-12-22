@@ -180,7 +180,7 @@
   async function panel() {
     const tok = () => localStorage.getItem(TKEY), PH = {};
     if (!tok()) return auth();
-    let page = sessionStorage.getItem("rent_page") || "today", chatUnread = 0, chatTimer = 0, calSel = todayS();
+    let page = sessionStorage.getItem("rent_page") || "today", chatUnread = 0, chatTimer = 0, calSel = todayS(), calYM = [+todayS().slice(0, 4), +todayS().slice(5, 7) - 1];
     const refresh = async () => { STORE = await api("rent_owner_data", { p_token: tok() }); STORE.cars.forEach(c => { c.price = +c.price; if (PH[c.id]) c.photos = PH[c.id]; }); CUR_SLUG = STORE.slug; };
     const render = async () => {
       if (page === "cars" && STORE.cars.some(c => (c.photos || []).length < c.nphotos)) {
@@ -215,9 +215,25 @@
         if (!d) return `<p class="hint">${T("Prek një datë për të parë makinat e rezervuara.")}</p>`;
         const bk = db.bookings.filter(b => b.status !== "cancelled" && overlaps(d, d, b.from, b.to)), bl = db.blocks.filter(b => overlaps(d, d, b.from, b.to));
         const free = db.cars.filter(c => c.active && !bk.some(b => b.carId === c.id) && !bl.some(b => b.carId === c.id));
-        return `<h3 class="rent-h3">${esc(nice(d))} <b class="count">${bk.length}</b></h3>${bk.length ? bk.map(bkRow).join("") : `<p class="hint">${T("Asnjë makinë e rezervuar këtë ditë.")}</p>`}
+        return `<h3 class="rent-h3">${esc(nice(d))}</h3>${bk.length ? bk.map(bkRow).join("") : `<p class="hint">${T("Asnjë makinë e rezervuar këtë ditë.")}</p>`}
           ${bl.map(b => `<div class="row"><span><b>${esc(carName(b.carId))}</b><small>${T("Bllokuar")} · ${short(b.from)} → ${short(b.to)}${b.note ? " · " + esc(b.note) : ""}</small></span></div>`).join("")}
-          <h3 class="rent-h3">${T("Të lira")} <b class="count">${free.length}</b></h3><p class="hint">${free.length ? free.map(c => esc(c.name)).join(" · ") : "—"}</p>`;
+          <h3 class="rent-h3">${T("Të lira")}</h3><p class="hint">${free.length ? free.map(c => esc(c.name)).join(" · ") : "—"}</p>`;
+      };
+      // Kalendari mujor, si te thonjtë: ngjyra sipas ditës; prek një datë për detaje.
+      const DS = window.I18N.short;
+      const calMonth = () => {
+        const t0 = todayS(), act = db.cars.filter(c => c.active);
+        const first = new Date(calYM[0], calYM[1], 1, 12), nd = new Date(calYM[0], calYM[1] + 1, 0, 12).getDate(), lead = (first.getDay() + 6) % 7, total = Math.ceil((lead + nd) / 7) * 7;
+        const cells = [...Array(total)].map((_, i) => { const d = new Date(first); d.setDate(1 - lead + i); return d.toLocaleDateString("sv"); });
+        const info = s => { const bk = db.bookings.filter(b => b.status !== "cancelled" && overlaps(s, s, b.from, b.to)), bl = db.blocks.filter(b => overlaps(s, s, b.from, b.to));
+          return { n: new Set(bk.map(b => b.carId)).size, off: act.length > 0 && act.every(c => bl.some(b => b.carId === c.id)), pend: bk.filter(x => x.status === "pending").length }; };
+        return `<h2>${T("Kalendari")}</h2><p class="hint">${T("Prek një datë për të parë makinat e rezervuara.")}</p>
+          <div class="cal-nav"><button type="button" class="chip" id="calprev" aria-label="‹">‹</button><b id="caltitle">${MONTHS[calYM[1]]} ${calYM[0]}</b><button type="button" class="chip" id="calnext" aria-label="›">›</button></div>
+          <div class="cal-grid">${[1, 2, 3, 4, 5, 6, 0].map(d => `<b class="cal-h">${esc(DS[d])}</b>`).join("")}${cells.map(s => {
+            const i = info(s), cls = (s < t0 ? "past " : "") + (+s.slice(5, 7) - 1 !== calYM[1] ? "other " : "") + (s === t0 ? "today " : "") + (i.off ? "off" : i.pend ? "pend" : i.n ? "busy" : "free"), dn = +s.slice(8);
+            return `<button type="button" class="cal-d ${cls}" data-cal="${s}" aria-pressed="${s === calSel}" aria-label="${esc(nice(s))}"><span>${dn}</span>${dn === 1 ? `<small>${MONTHS[+s.slice(5, 7) - 1].slice(0, 3)}</small>` : ""}${i.n ? `<i>${i.n}</i>` : ""}</button>`; }).join("")}</div>
+          <p class="hint cal-legend"><i class="cal-key free"></i>${T("E lirë")} <i class="cal-key busy"></i>${T("E zënë")} <i class="cal-key off"></i>${T("Bllokuar")}</p>
+          <div id="caldet">${dayDetail(calSel)}</div>`;
       };
       // Sot: marrjet, kthimet dhe makinat që janë jashtë tani (vetëm rezervimet e aprovuara).
       const td = todayS(), okb = db.bookings.filter(b => b.status === "approved");
@@ -247,7 +263,7 @@
             <button class="btn" type="submit">${T("Shto makinën")} +</button></form>`,
         hrs: `<h2>${T("Check-in dhe check-out (marrja dhe kthimi)")}</h2><p class="hint">${T("Klientët e shohin këtë orar kur rezervojnë dhe në konfirmim.")}</p>
           <form id="hrsform" class="card"><div class="two"><label class="dur-field">${T("Ora e marrjes (check-in)")}<input id="hp1" type="time" value="${hm(db.pickup)}" required></label><label class="dur-field">${T("Ora e kthimit (check-out)")}<input id="hp2" type="time" value="${hm(db.ret)}" required></label></div><button class="btn" type="submit">${T("Ruaj")}</button></form>`,
-        cal: `<h2>${T("Kalendari")} · 21 ${T("ditët e ardhshme")}</h2>${calendar()}${dayDetail(calSel)}`,
+        cal: calMonth(),
         blk: `<h2>${T("Blloko datat")}</h2><p class="hint">${T("P.sh. për servis ose pushim. Klientët nuk mund ta rezervojnë makinën në ato ditë.")}</p>
           <form id="addblk" class="card"><select id="bc">${db.cars.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select>
             <div class="two"><label class="dur-field">${T("Prej")}<input id="bf" type="date" min="${todayS()}" value="${todayS()}"></label><label class="dur-field">${T("Deri")}<input id="bt" type="date" min="${todayS()}" value="${todayS()}"></label></div>
@@ -326,7 +342,10 @@
         const photos = []; for (const f of [...$("cph").files].filter(f => f.type.startsWith("image/")).slice(0, MAXPH)) { try { photos.push(await shrink(f)); } catch (x) {} }
         const ok = await act("rent_save_car", { p_name: $("cn").value.trim(), p_year: +$("cy").value || 2022, p_seats: +$("cs").value || 5, p_gear: $("cg").value, p_fuel: $("cf").value, p_body: $("cb").value, p_price: p, p_photos: photos }, "Makina u shtua ✓");
         if (!ok && btn) btn.disabled = false; };
-      app.querySelectorAll("[data-cald]").forEach(el => el.onclick = async () => { calSel = calSel === el.dataset.cald ? null : el.dataset.cald; const y = scrollY; await render(); scrollTo(0, y); });
+      const redraw = async () => { const y = scrollY; await render(); scrollTo(0, y); };
+      app.querySelectorAll("[data-cal]").forEach(el => el.onclick = () => { calSel = el.dataset.cal; redraw(); });
+      const mv = k => { calYM = [calYM[0] + Math.floor((calYM[1] + k) / 12), (calYM[1] + k + 12) % 12]; redraw(); };
+      if ($("calprev")) { $("calprev").onclick = () => mv(-1); $("calnext").onclick = () => mv(1); }
       if ($("hrsform")) $("hrsform").onsubmit = e => { e.preventDefault(); const m = v => +v.slice(0, 2) * 60 + +v.slice(3, 5); if (!$("hp1").value || !$("hp2").value) return; act("rent_set_times", { p_pickup: m($("hp1").value), p_return: m($("hp2").value) }, "Orari u ruajt ✓"); };
       if ($("addblk")) $("addblk").onsubmit = e => { e.preventDefault(); const f = $("bf").value, t = $("bt").value; if (!f || !t || f > t) return alert(T("Kthimi duhet të jetë pas marrjes."));
         act("rent_add_block", { p_car: $("bc").value, p_from: f, p_to: t, p_note: $("bn").value.trim() }, "Datat u bllokuan ✓"); };

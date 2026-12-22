@@ -346,6 +346,30 @@ html{background:var(--bg,#1b1d22);min-height:100%}:root[data-theme="midnight"]{c
 .msg.in{align-self:flex-start;background:var(--card);border:1px solid var(--line);color:var(--ink);border-bottom-left-radius:5px}
 .chat-form{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}.chat-form textarea{resize:none;margin:0;min-height:48px}.chat-form .btn{margin:0;width:auto;min-height:48px;padding:0 20px}
 .rent-cal .sel{box-shadow:inset 0 0 0 2px #e8c9a0}.rent-cal th.sel{color:#e8c9a0}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:10px 0}.cal-h{text-align:center;font-size:11px;font-weight:700;color:var(--mute)}
+.cal-d{position:relative;aspect-ratio:1;display:grid;place-items:center;align-content:center;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-weight:700;font-size:15px;line-height:1}
+.cal-d small{position:absolute;top:3px;left:4px;font-size:8px;font-weight:600;color:var(--mute)}.cal-d i{position:absolute;right:3px;bottom:3px;min-width:15px;height:15px;border-radius:99px;background:var(--green);color:var(--cream);font:700 9px/15px Manrope,system-ui,sans-serif;font-style:normal;text-align:center}
+.cal-d.free{background:#e3f0e6;border-color:#cfe3d4;color:#1f4535}.cal-d.busy{background:var(--green);border-color:var(--green);color:var(--cream)}.cal-d.busy i{background:var(--cream);color:var(--green)}.cal-d.pend{background:#f6dc8e;border-color:#e8c862;color:#5c4300}.cal-d.pend i{background:#5c4300;color:#fff}
+.cal-d.off{background:var(--soft);color:var(--mute);opacity:.7}.cal-d.past{opacity:.35}.cal-d[aria-pressed=true]{outline:3px solid var(--bronze);outline-offset:1px}
+.cal-legend{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.cal-key{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:4px;vertical-align:-1px}.cal-key.free{background:#cfe3d4}.cal-key.busy{background:var(--green)}.cal-key.pend{background:#f6dc8e}.cal-key.off{background:var(--soft);border:1px solid var(--line)}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;margin:12px 0 4px}.cal-nav b{font:500 20px Fraunces,serif;color:var(--green);text-transform:capitalize}.cal-nav .chip{width:40px;height:40px;padding:0;font-size:22px;line-height:1;border-radius:50%}
+.cal-d.free{background:#c9ecd1;border-color:#8fd0a0;color:#14532d}
+.cal-d.busy{background:#f8d4d4;border-color:#e8a0a0;color:#8f2020}.cal-d.busy i{background:#fff;color:#8f2020}
+.cal-key.free{background:#8fd0a0}.cal-key.busy{background:#e8a0a0}
+.cal-grid{gap:6px}.cal-h{font-size:12px;padding-bottom:2px}
+.cal-d{font-size:17px;border-width:2px;border-radius:14px}
+.cal-d i{min-width:18px;height:18px;font:800 11px/18px Manrope,system-ui,sans-serif;right:4px;bottom:4px}
+.cal-d.other{visibility:hidden}
+.cal-d.past{opacity:.55}.cal-d.past.busy,.cal-d.past.pend{opacity:.8}
+.cal-d.today{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
+.cal-d[aria-pressed=true]{outline:3px solid var(--bronze);outline-offset:2px}
+.cal-d.pend{background:#d64545;border-color:#b83232;color:#fff}.cal-d.pend i{background:#ffe08a;color:#4a3600}
+#caldet .row.bk span{display:grid;gap:2px}#caldet .row.bk small{display:block}#caldet .cal-who{font-weight:800}
+.cal-d.off{background:#e6e6e1;border-color:#d2d2cb;color:#8a8a84;opacity:1}
+.cal-legend{gap:8px!important;margin:12px 0}
+.cal-legend{font-size:13px;color:var(--ink)}
+.cal-key{width:16px!important;height:16px!important;border-radius:5px!important;margin-right:5px!important;vertical-align:-3px!important}
+.cal-key.off{background:#e6e6e1!important}
 </style>
 </head>
 <body>
