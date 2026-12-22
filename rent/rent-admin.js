@@ -5,7 +5,7 @@
   const app = document.getElementById("app");
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const KEY = "rez_rent_demo_v2", TK = "rez_rent_admin_demo";
+  const TK = "rez_rent_admin_token", api = window.rentApi, token = () => sessionStorage.getItem(TK);
   const iso = d => d.toLocaleDateString("sv");
   const today = () => iso(new Date());
   const addDays = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return iso(d); };
@@ -13,21 +13,17 @@
   const overlap = (a1, a2, b1, b2) => a1 <= b2 && a2 >= b1;
   const MON = ["jan", "shk", "mar", "pri", "maj", "qer", "kor", "gus", "sht", "tet", "nën", "dhj"];
   const short = s => { const d = new Date(s + "T12:00:00"); return d.getDate() + " " + MON[d.getMonth()]; };
-  const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.cars) return d; } catch (e) {} return null; };
-  const save = d => localStorage.setItem(KEY, JSON.stringify(d));
   const hero = sub => `<header class="hero"><div class="wrap"><h1>Admin <i>Rent a Car</i></h1><p>${sub}</p></div></header>`;
   let filter = "all", search = "";
-  // DEMO_ONLY: ky admin lexon të dhëna nga shfletuesi dhe ka fjalëkalim demo. Në publik punon vetëm me ?demo=1; admini real do të lidhet me bazën e të dhënave.
-  const DEMO = new URLSearchParams(location.search).has("demo");
 
   function login(msg) {
     app.innerHTML = hero("Vetëm për pronarin e platformës") + `<main class="main"><div class="wrap"><form class="card" id="f">
-      <input id="user" type="text" autocomplete="username" placeholder="Emri i përdoruesit" value="admin" maxlength="64" required>
+      <input id="user" type="text" autocomplete="username" placeholder="Emri i përdoruesit" maxlength="64" required>
       <input id="pw" type="password" autocomplete="current-password" placeholder="Fjalëkalimi i adminit" required>
       <div class="err" role="alert">${esc(msg || "")}</div><button class="btn">Kyçu</button></form></div></main>`;
-    $("f").onsubmit = e => { e.preventDefault();
-      if ($("user").value.trim() !== "admin" || $("pw").value !== "admin1234") return login("Emri i përdoruesit ose fjalëkalimi është gabim.");
-      sessionStorage.setItem(TK, "1"); render(); };
+    $("f").onsubmit = async e => { e.preventDefault();
+      try { const r = await api("admin_login", { p_username: $("user").value.trim(), p_password: $("pw").value }); sessionStorage.setItem(TK, r.token); render(); }
+      catch (x) { login(x.message); } };
   }
 
   const state = b => b.blocked ? "blocked" : b.approved === false ? "pending" : b.active_until && b.active_until < today() ? "expired" : "active";
@@ -61,9 +57,9 @@
   }
   const eur = n => (Math.round(n) + "").replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " €";
 
-  function render() {
-    if (!sessionStorage.getItem(TK)) return login();
-    const db = load(), list = db ? [db] : [];
+  async function render() {
+    if (!token()) return login();
+    let list; try { list = await api("rent_admin_list", { p_token: token() }); } catch (e) { sessionStorage.removeItem(TK); return login(e.message); }
     const count = k => list.filter(b => state(b) === k).length;
     const S = list.map(stats);
     const sum = f => S.reduce((a, s) => a + f(s), 0);
@@ -84,7 +80,6 @@
       <section class="card" role="status"><h2>Njoftime</h2>${news.length ? news.map(x => `<p class="hint"><strong>${x[0]}</strong> ${x[1]}</p>`).join("") : `<p class="hint">Asgjë e re.</p>`}</section>
       <nav class="jump">${[["all", "Të gjitha"], ["pending", "Presin"], ["active", "Aktive"], ["expired", "Skaduara"], ["blocked", "Të ndalura"]].map(([k, t]) => `<button type="button" class="chip" data-filter="${k}" aria-pressed="${filter === k}">${t}</button>`).join("")}</nav>
       <input id="q" type="search" placeholder="Kërko me emër ose numër" value="${esc(search)}"><div id="list"></div>
-      <button type="button" class="btn alt" id="reset">Rikthe të dhënat e demos</button>
       <button type="button" class="btn alt" id="out">Dil</button></div></main>`;
 
     const draw = () => {
@@ -101,29 +96,25 @@
           <p class="hint">Aprovuar ${s.approved} · anuluar ${s.cancelled} · ditë qiraje ${s.days} · potenciale në pritje ${eur(s.potential)}<br>Sot: ${s.pickups} marrje · ${s.returns} kthime · ${s.out} jashtë</p>
           <h3 class="a-h3">Flota</h3>${fleet || `<p class="hint">Asnjë makinë.</p>`}
           ${next ? `<h3 class="a-h3">Rezervimet e ardhshme</h3><p class="hint a-next">${next}</p>` : ""}
-          <div class="acts">${st === "pending" ? `<button type="button" class="chip ok" data-act="approve" title="Miraton kompaninë; klientët mund të rezervojnë">Mirato</button>` : ""}
-          ${b.blocked ? `<button type="button" class="chip ok" data-act="unblock" title="Hap sërish rezervimet">Zhblloko</button>` : `<button type="button" class="chip no" data-act="block" title="Ndalon rezervimet për këtë kompani">Ndalo</button>`}
-          <button type="button" class="chip" data-act="month" title="Zgjat abonimin me 1 muaj pasi të ketë paguar">+1 muaj (pagoi)</button>
+          <div class="acts">${st === "pending" ? `<button type="button" class="chip ok" data-act="approve" data-s="${esc(b.slug)}" title="Miraton kompaninë; klientët mund të rezervojnë">Mirato</button>` : ""}
+          ${b.blocked ? `<button type="button" class="chip ok" data-act="unblock" data-s="${esc(b.slug)}" title="Hap sërish rezervimet">Zhblloko</button>` : `<button type="button" class="chip no" data-act="block" data-s="${esc(b.slug)}" title="Ndalon rezervimet për këtë kompani">Ndalo</button>`}
+          <button type="button" class="chip" data-act="month" data-s="${esc(b.slug)}" title="Zgjat abonimin me 1 muaj pasi të ketë paguar">+1 muaj (pagoi)</button>
           <a class="chip" target="_blank" rel="noopener" href="${esc(waLink(b))}" title="Hap WhatsApp me mesazhin gati">Njofto në WhatsApp</a>
-          <a class="chip" target="_blank" href="index.html?c=demo&demo=1">Faqja e klientit</a>
-          <a class="chip" target="_blank" href="index.html?panel&demo=1">Paneli i kompanisë</a></div></section>`;
-      }).join("") : `<p class="hint center">Asnjë kompani këtu. Hap njëherë panelin (?panel&demo=1) që të krijohet demoja.</p>`;
+          <a class="chip" target="_blank" href="index.html?c=${esc(b.slug)}">Faqja e klientit</a></div></section>`;
+      }).join("") : `<p class="hint center">Asnjë kompani këtu.</p>`;
     };
     draw();
     $("q").oninput = () => { search = $("q").value; draw(); };
-    app.querySelector("main").onclick = e => {
+    app.querySelector("main").onclick = async e => {
       const el = e.target.closest("button"); if (!el) return;
       if (el.dataset.filter) { filter = el.dataset.filter; return render(); }
-      if (el.id === "reset") { if (confirm("Ta rikthej demon? Të gjitha rezervimet dhe makinat e demos fshihen.")) { localStorage.removeItem(KEY); render(); } return; }
       if (!el.dataset.act) return;
       const ask = { block: "Ta ndaloj këtë kompani? Klientët s'do të mund të rezervojnë.", month: "Ta zgjat abonimin me 1 muaj?" }[el.dataset.act];
       if (ask && !confirm(ask)) return;
-      const d = load(), a = el.dataset.act;
-      if (a === "approve") d.approved = true; else if (a === "block") d.blocked = true; else if (a === "unblock") d.blocked = false; else if (a === "month") d.active_until = addMonth(d);
-      save(d); render();
+      try { await api("rent_admin_action", { p_token: token(), p_slug: el.dataset.s, p_action: el.dataset.act }); const y = scrollY; await render(); scrollTo(0, y); }
+      catch (x) { alert(x.message); }
     };
     $("out").onclick = () => { sessionStorage.removeItem(TK); login(); };
   }
-  if (!DEMO) { app.innerHTML = hero("Paneli i pronarit") + `<main class="main"><div class="wrap"><section class="card"><p class="hint center">Ky admin është ende në version demo dhe nuk është i hapur për publikun.<br>Kur të lidhet me bazën e të dhënave, do të kërkojë hyrje të sigurt.</p></section></div></main>`; return; }
   render();
 })();

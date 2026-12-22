@@ -2,7 +2,7 @@
 <html lang="sq" data-theme="midnight" data-rent="1">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
@@ -213,6 +213,8 @@ html{background:var(--bg,#1b1d22);min-height:100%}:root[data-theme="midnight"]{c
 </head>
 <body>
 <div id="app"></div>
+<script src="config.js"></script>
+<script src="api.js"></script>
 <script src="rent-admin.js"></script>
 </body>
 </html>

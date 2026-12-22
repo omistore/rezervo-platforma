@@ -1,6 +1,6 @@
 // Moduli "Rent a car": rezervim me ditë (marrje → kthim) për makina.
-// Projekt i veçantë nga platforma e bukurisë. Faqet: (pa parametra) kryesorja · ?c=demo klienti · ?panel paneli i biznesit.
-// Rezervimet janë me DATË (marrje → kthim), jo me orë. Tani punon në demo (localStorage).
+// Faqet: (pa parametra) kryesorja · ?c=emri-i-biznesit klienti · ?panel regjistrimi, hyrja dhe paneli i biznesit.
+// Rezervimet janë me DATË (marrje → kthim), jo me orë. Të dhënat ruhen në Supabase (shih migration_rent.sql).
 (function () {
   const qs = new URLSearchParams(location.search);
   const { T, lang } = window.I18N;
@@ -11,8 +11,7 @@
   const toast = msg => { let t = document.getElementById("toast"); if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); t.setAttribute("aria-live", "polite"); document.body.appendChild(t); } t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3400); };
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const withLang = u => u + "&lang=" + encodeURIComponent(lang);
-  const KEY = "rez_rent_demo_v2";
-  const iso = d => d.toLocaleDateString("sv");
+    const iso = d => d.toLocaleDateString("sv");
   const todayS = () => iso(new Date());
   const addDays = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return iso(d); };
   const daysBetween = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5) + 1; // përfshirë të dyja ditët
@@ -22,29 +21,17 @@
   const short = s => { const d = new Date(s + "T12:00:00"); return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`; };
   const EUR = "€";
 
-  /* ---------- Të dhënat (demo) ---------- */
+  /* ---------- Të dhënat (Supabase) ---------- */
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  function seed() {
-    const car = (name, year, seats, gear, fuel, price, body, color) => ({ id: uid(), name, year, seats, gear, fuel, price, body, color, active: true });
-    const cars = [
-      car("Volkswagen Golf 7", 2018, 5, "Manual", "Naftë", 35, "hatch", "#9aa1ad"),
-      car("Mercedes C-Class", 2020, 5, "Automatik", "Naftë", 70, "sedan", "#2b2e35"),
-      car("Dacia Duster", 2021, 5, "Manual", "Benzinë", 40, "suv", "#b5532f")
-    ];
-    const bk = (i, from, to, client, status) => ({ id: uid(), carId: cars[i].id, from: addDays(todayS(), from), to: addDays(todayS(), to), client, phone: "044111222", status, created: Date.now(), demo: true });
-    return {
-      name: "Auto Prishtina", phone: "044123456", country: "XK", approved: true, blocked: false, active_until: "", created: Date.now(), cars,
-      bookings: [bk(0, 2, 4, "Filan Fisteku", "approved"), bk(1, 1, 3, "Filane Fisteku", "pending"), bk(2, 5, 8, "Test Klienti", "pending")],
-      blocks: [{ id: uid(), carId: cars[0].id, from: addDays(todayS(), 10), to: addDays(todayS(), 12), note: "Servis" }]
-    };
-  }
-  const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.cars) return d; } catch (e) {} const d = seed(); save(d); return d; };
-  const save = d => { try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch (e) { return false; } };
+  const TKEY = "rez_rent_token", api = window.rentApi;
+  let STORE = null, CUR_SLUG = null;
+  const load = () => STORE;
+  const save = () => true;
   const MAXPH = 10;
   // Foto: zvogëlohen në shfletues (maks. 900px, JPEG) që të zënë pak vend.
   const shrink = file => new Promise((res, rej) => { const url = URL.createObjectURL(file), im = new Image();
-    im.onload = () => { const k = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
-      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.72)); };
+    im.onload = () => { const k = Math.min(1, 800 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.6)); };
     im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("foto")); }; im.src = url; });
   // Silueta e makinës (pa emoji): sedan, hatchback ose SUV, në stil të errët.
   const BODY = {
@@ -85,16 +72,22 @@
   const waNumber = p => { let d = String(p || "").replace(/\D/g, ""); if (d.startsWith("00")) d = d.slice(2); else if (d.startsWith("0")) d = "383" + d.slice(1); else if (d.length <= 9) d = "383" + d; return d; };
   const STATUS = { pending: "Në pritje", approved: "Aprovuar", cancelled: "Anuluar" };
 
-  const hero = (title, sub) => `<header class="hero hero--booking"><div class="wrap"><div class="top"><a class="brand" href="${withLang("?c=demo")}">Rezervo Online</a></div><div class="avatar" aria-hidden="true">A</div><h1>${title}</h1><p>${sub}</p></div></header>`;
+  const hero = (title, sub) => `<header class="hero hero--booking"><div class="wrap"><div class="top"><a class="brand" href="${withLang("?c=" + (CUR_SLUG || ""))}">Rezervo Online</a></div><div class="avatar" aria-hidden="true">A</div><h1>${title}</h1><p>${sub}</p></div></header>`;
   const carRow = (c, pressed) => `<button type="button" class="row" data-car="${esc(c.id)}" aria-pressed="${pressed}">${carIco(c)}<span><b>${esc(c.name)}</b><small class="service-desc">${esc(c.year)} · ${esc(c.seats)} ${T("vende")} · ${esc(T(c.gear))} · ${esc(T(c.fuel))}</small></span><span class="p">${+c.price}${EUR}<small>/${T("ditë")}</small></span></button>`;
 
   /* ---------- Faqja e klientit ---------- */
-  function client() {
-    const db = load();
-    if (db.blocked || db.approved === false) { app.innerHTML = hero(esc(db.name), T("Rezervimet online nuk janë aktive për momentin.")); return; }
+  async function client() {
+    const slug = qs.get("c"); CUR_SLUG = slug;
+    app.innerHTML = hero(T("Po ngarkohet..."), "");
+    let biz; try { biz = await api("rent_get_business", { p_slug: slug }); } catch (e) { app.innerHTML = hero("Rent a Car", esc(T(e.message))); return; }
+    const toBusy = b => b.busy.map(x => ({ carId: x.carId, from: x.from, to: x.to, status: "approved" }));
+    const db = { name: biz.name, cars: biz.cars.map(c => ({ ...c, price: +c.price, active: true, photos: c.photos || [] })), bookings: toBusy(biz), blocks: [] };
+    if (!biz.active) { app.innerHTML = hero(esc(db.name), T("Rezervimet online nuk janë aktive për momentin.")); return; }
     const cars = db.cars.filter(c => c.active);
     let carId = null, from = todayS(), to = addDays(todayS(), 2), done = null;
     const car = () => cars.find(c => c.id === carId);
+    const ensureGal = async id => { const c = cars.find(x => x.id === id); if (!c || c.full || !(c.nphotos > 1)) return; c.full = true;
+      try { c.photos = await api("rent_car_photos", { p_slug: slug, p_car: id }); if (carId === id) draw(); } catch (e) { c.full = false; } };
 
     app.innerHTML = hero(esc(db.name), T("Rezervo makinën në 3 hapa")) + `<main class="main booking"><div class="wrap"><div class="booking-grid">
       <section class="card" id="c1"><h2><span>1</span>${T("Cilën makinë dëshironi?")}</h2><div id="cars"></div><div id="gal"></div></section>
@@ -105,7 +98,7 @@
         <input id="nm" autocomplete="name" placeholder="${T("Emri yt")}" maxlength="40">
         <input id="ph" type="tel" autocomplete="tel" placeholder="${T("Numri yt (WhatsApp)")} +383 44 123 456" maxlength="20">
         <div class="hint">${T("Biznesi do ta konfirmojë rezervimin.")}</div><div class="err" id="err"></div></div></form>
-      </div><p class="hint center">${T("Version demo: të dhënat ruhen vetëm në këtë shfletues.")}</p></div></main>
+      </div></div></main>
       <div class="bar"><div class="wrap"><div id="sum" aria-live="polite"></div><button class="btn" id="go" form="c3">${T("Rezervo")} <span aria-hidden="true">→</span></button></div></div>`;
     $("rf").value = from; $("rt").value = to;
 
@@ -113,7 +106,7 @@
     function draw() {
       $("cars").innerHTML = cars.map(c => carRow(c, c.id === carId)).join("") || `<p class="hint">${T("Nuk ka makina të lira për momentin.")}</p>`;
       document.querySelectorAll("[data-car] .ico img").forEach(im => { im.style.cursor = "zoom-in"; im.onclick = e => { e.stopPropagation(); const c = cars.find(x => x.id === im.closest("[data-car]").dataset.car); openViewer(c.photos, 0); }; });
-      document.querySelectorAll("[data-car]").forEach(el => el.onclick = () => { carId = el.dataset.car; $("c2").classList.remove("off"); $("c3").classList.remove("off"); draw(); });
+      document.querySelectorAll("[data-car]").forEach(el => el.onclick = () => { carId = el.dataset.car; $("c2").classList.remove("off"); $("c3").classList.remove("off"); draw(); ensureGal(carId); });
       const gc = car();
       $("gal").innerHTML = gc && !(gc.photos && gc.photos.length) ? `<div class="rent-gal rent-art">${carArt(gc)}</div>` : gc && gc.photos && gc.photos.length ? `<div class="rent-gal">${gc.photos.map((p, i) => `<img src="${esc(p)}" alt="${esc(gc.name)}" data-i="${i}" loading="lazy">`).join("")}</div><p class="hint center">${gc.photos.length > 0 ? "← " + T("Prek foton për ta zmadhuar") + " (" + gc.photos.length + ")" : ""}</p>` : "";
       $("gal").querySelectorAll("img").forEach(im => im.onclick = () => openViewer(gc.photos, +im.dataset.i));
@@ -129,31 +122,69 @@
     }
     $("rf").onchange = () => { from = $("rf").value; if (to < from) { to = from; $("rt").value = to; } draw(); };
     $("rt").onchange = () => { to = $("rt").value; draw(); };
-    $("c3").onsubmit = e => {
-      e.preventDefault();
+    let sending = false;
+    $("c3").onsubmit = async e => {
+      e.preventDefault(); if (sending) return;
       const nm = $("nm").value.trim(), ph = $("ph").value.trim();
       if (nm.length < 2) { $("err").textContent = T("Shkruaj emrin."); return; }
       if (ph.replace(/\D/g, "").length < 8) { $("err").textContent = T("Shkruaj një numër telefoni të vlefshëm."); return; }
       if (!/^(\+|00)\s*[1-9]/.test(ph)) { $("err").textContent = T("Shto hyrjen e shtetit para numrit, p.sh. +383, +355 ose +386."); $("ph").focus(); return; }
-      const fresh = load();
-      if (taken(fresh, carId, from, to)) { $("err").textContent = T("Makina u zu në këto data."); return; }
-      fresh.bookings.push({ id: uid(), carId, from, to, client: nm, phone: ph, status: "pending", created: Date.now() });
-      save(fresh); done = { car: car(), from, to, nm }; finish();
+      sending = true; $("go").disabled = true; $("err").textContent = "";
+      try { await api("rent_book", { p_slug: slug, p_car: carId, p_from: from, p_to: to, p_name: nm, p_phone: ph }); done = { car: car(), from, to, nm }; finish(); }
+      catch (x) { sending = false; $("err").textContent = T(x.message);
+        try { db.bookings = toBusy(await api("rent_get_business", { p_slug: slug })); } catch (y) {}
+        draw(); }
     };
     function finish() {
       const n = daysBetween(done.from, done.to);
       app.innerHTML = hero(T("U dërgua ✓"), esc(db.name)) + `<main class="main booking"><div class="wrap"><section class="card center"><h2 class="mid">${esc(done.car.name)}</h2>
         <p>${esc(nice(done.from))} → ${esc(nice(done.to))}</p><p><b>${n} ${T("ditë")} · ${n * done.car.price}${EUR}</b></p>
         <p>${T("Mezi presim t'ju takojmë")}, ${esc(done.nm)}!</p><p class="hint">${T("Biznesi do ta konfirmojë rezervimin.")}</p>
-        <a class="btn alt" href="${withLang("?c=demo")}">${T("Rezervim tjetër")}</a></section></div></main>`;
+        <a class="btn alt" href="${withLang("?c=" + (CUR_SLUG || ""))}">${T("Rezervim tjetër")}</a></section></div></main>`;
     }
     draw();
   }
 
+  /* ---------- Regjistrimi dhe hyrja ---------- */
+  function auth(msg, mode) {
+    mode = mode || "login"; const reg = mode === "reg";
+    app.innerHTML = hero("Rent a Car", T("Paneli i biznesit")) + `<main class="main"><div class="wrap">
+      <nav class="jump"><button type="button" class="chip" data-m="login" aria-pressed="${!reg}">${T("Kyçu")}</button><button type="button" class="chip" data-m="reg" aria-pressed="${reg}">${T("Regjistrohu")}</button></nav>
+      <form class="card" id="af" novalidate>
+        ${reg ? `<input id="an" placeholder="${T("Emri i kompanisë")}" maxlength="50" autocomplete="organization">` : ""}
+        <input id="ap" type="tel" autocomplete="tel" placeholder="${T("Numri i telefonit")} +383 44 123 456" maxlength="20">
+        ${reg ? `<select id="ac" aria-label="${T("Shteti")}"><option value="XK">Kosovë</option><option value="AL">Shqipëri</option><option value="TR">Turqi</option><option value="DE">Gjermani</option></select>` : ""}
+        <input id="aw" type="password" autocomplete="${reg ? "new-password" : "current-password"}" placeholder="${T("Fjalëkalimi")}${reg ? " (" + T("të paktën 8 shenja") + ")" : ""}" maxlength="100">
+        <div class="err" role="alert" id="aerr">${esc(msg || "")}</div>
+        <button class="btn" id="asend">${reg ? T("Krijo llogarinë") : T("Kyçu")}</button>
+        ${reg ? `<p class="hint">${T("10 ditë falas. Pastaj 13€ në muaj. Pa kartë.")}</p>` : ""}
+      </form></div></main>`;
+    app.querySelectorAll("[data-m]").forEach(el => el.onclick = () => auth("", el.dataset.m));
+    $("af").onsubmit = async e => {
+      e.preventDefault(); const err = $("aerr"), ph = $("ap").value.trim(), pw = $("aw").value; err.textContent = "";
+      if (reg && $("an").value.trim().length < 3) { err.textContent = T("Emri i kompanisë duhet të ketë të paktën 3 shkronja."); return; }
+      if (ph.replace(/\D/g, "").length < 8) { err.textContent = T("Shkruaj një numër telefoni të vlefshëm."); return; }
+      if (reg && !/^(\+|00)\s*[1-9]/.test(ph)) { err.textContent = T("Shto hyrjen e shtetit para numrit, p.sh. +383, +355 ose +386."); $("ap").focus(); return; }
+      if (reg && pw.length < 8) { err.textContent = T("Fjalëkalimi duhet së paku 8 shenja."); return; }
+      if (!pw) { err.textContent = T("Shkruaj fjalëkalimin."); return; }
+      $("asend").disabled = true;
+      try {
+        const r = reg ? await api("rent_register", { p_name: $("an").value.trim(), p_password: pw, p_phone: ph, p_country: $("ac").value }) : await api("rent_login", { p_phone: ph, p_password: pw });
+        localStorage.setItem(TKEY, r.token); panel();
+      } catch (x) { $("asend").disabled = false; err.textContent = T(x.message); }
+    };
+  }
+
   /* ---------- Paneli i biznesit ---------- */
-  function panel() {
+  async function panel() {
+    const tok = () => localStorage.getItem(TKEY), PH = {};
+    if (!tok()) return auth();
     let page = sessionStorage.getItem("rent_page") || "today";
-    const render = () => {
+    const refresh = async () => { STORE = await api("rent_owner_data", { p_token: tok() }); STORE.cars.forEach(c => { c.price = +c.price; if (PH[c.id]) c.photos = PH[c.id]; }); CUR_SLUG = STORE.slug; };
+    const render = async () => {
+      if (page === "cars" && STORE.cars.some(c => (c.photos || []).length < c.nphotos)) {
+        try { const m = await api("rent_owner_photos", { p_token: tok() }); STORE.cars.forEach(c => { if (m[c.id]) { PH[c.id] = m[c.id]; c.photos = m[c.id]; } }); } catch (e) {}
+      }
       const db = load();
       const carName = id => (db.cars.find(c => c.id === id) || { name: "—" }).name;
       const pend = db.bookings.filter(b => b.status === "pending").length;
@@ -216,60 +247,66 @@
           <h3 class="rent-h3">${T("Paguaj me bankë")}</h3>
           ${has ? rows.map(([k, v]) => `<div class="row"><span><small>${T(k)}</small><b>${esc(v)}</b></span><span class="acts"><button type="button" class="chip" data-copy="${esc(v)}" title="${T("Kopjo")}">${T("Kopjo")}</button></span></div>`).join("")
             + `<p class="hint">${T("Abonimi aktivizohet pasi të arrijë pagesa në bankë.")}</p>` : `<p class="hint">${T("Të dhënat e bankës nuk janë vendosur ende. Kontakto administratorin e platformës.")}</p>`}`; })(),
-        link: `<h2>${T("Linku yt për bio")}</h2><input id="url" readonly value="${esc(location.origin + location.pathname + "?c=demo&demo=1")}"><button class="btn" id="copy">${T("Kopjo linkun")}</button><a class="btn alt" href="${withLang("?c=demo")}">${T("Hape faqen")}</a>
-          <button type="button" class="btn alt" id="reset">${T("Rikthe të dhënat e demos")}</button>`
+        link: `<h2>${T("Linku yt për bio")}</h2><input id="url" readonly value="${esc(location.origin + location.pathname + "?c=" + db.slug)}"><button class="btn" id="copy">${T("Kopjo linkun")}</button><a class="btn alt" href="${withLang("?c=" + (CUR_SLUG || ""))}">${T("Hape faqen")}</a>
+          <button type="button" class="btn alt" id="logout">${T("Dil")}</button>`
       }[page];
-      app.innerHTML = hero(esc(db.name), T("Paneli i biznesit")) + `<main class="main booking"><div class="wrap">
+      const leftD = db.active_until ? Math.round((new Date(db.active_until + "T12:00") - new Date(todayS() + "T12:00")) / 864e5) : null;
+      app.innerHTML = hero(esc(db.name), T("Paneli i biznesit") + (leftD !== null ? " · " + (leftD < 0 ? T("Abonimi ka skaduar") : T("Ditë të mbetura") + ": " + leftD) : "")) + `<main class="main booking"><div class="wrap">
         <nav class="jump">${PAGES.map(([id, t]) => `<button type="button" class="chip" data-go="${id}" aria-pressed="${id === page}">${T(t)}${id === "bk" && pend ? ` <b class="count">${pend}</b>` : ""}</button>`).join("")}</nav>
-        <section class="card">${body}</section><p class="hint center">${T("Version demo: të dhënat ruhen vetëm në këtë shfletues.")}</p></div></main>`;
+        ${leftD !== null && leftD < 0 ? `<section class="card"><div class="err">${T("Klientët nuk mund të rezervojnë derisa të paguhet abonimi (13€ në muaj).")}</div></section>` : db.blocked ? `<section class="card"><div class="err">${T("Llogaria është ndalur. Kontakto platformën.")}</div></section>` : ""}<section class="card">${body}</section></div></main>`;
 
-      const upd = (fn, msg) => { const d = load(); fn(d); save(d); render(); toast(T(msg || "U krye ✓")); };
+      const act = async (fn, args, msg) => {
+        try { await api(fn, { p_token: tok(), ...args }); await refresh(); await render(); toast(T(msg || "U krye ✓")); return true; }
+        catch (e) { if (/Kyçu/.test(e.message)) { localStorage.removeItem(TKEY); auth(e.message); return false; } alert(T(e.message)); return false; }
+      };
+      const setPhotos = async (id, arr) => { PH[id] = arr; if (!(await act("rent_set_photos", { p_id: id, p_photos: arr }, "U ruajt ✓"))) { delete PH[id]; try { await refresh(); render(); } catch (e) {} } };
+      const carOf = id => load().cars.find(c => c.id === id);
       app.querySelectorAll("[data-go]").forEach(el => el.onclick = () => { page = el.dataset.go; sessionStorage.setItem("rent_page", page); render(); });
-      app.querySelectorAll("button[data-ok]").forEach(el => el.onclick = () => upd(d => { d.bookings.find(b => b.id === el.dataset.ok).status = "approved"; }, "Rezervimi u aprovua ✓"));
-      app.querySelectorAll("a[data-ok]").forEach(el => el.addEventListener("click", () => setTimeout(() => upd(d => { d.bookings.find(b => b.id === el.dataset.ok).status = "approved"; }, "Rezervimi u aprovua · po hapet WhatsApp"), 0)));
-      app.querySelectorAll("[data-back]").forEach(el => el.onclick = () => upd(d => { const b = d.bookings.find(x => x.id === el.dataset.back); if (taken(d, b.carId, b.from, b.to, b.id)) return alert(T("Makina është zënë në ato data.")); b.status = "pending"; }, "Rezervimi u kthye në pritje."));
-      app.querySelectorAll("[data-no]").forEach(el => el.onclick = () => confirm(T("Ta anuloj rezervimin?")) && upd(d => { d.bookings.find(b => b.id === el.dataset.no).status = "cancelled"; }, "Rezervimi u anulua."));
-      app.querySelectorAll("[data-del]").forEach(el => el.onclick = () => confirm(T("Ta fshij?")) && upd(d => { d.bookings = d.bookings.filter(b => b.id !== el.dataset.del); }, "Rezervimi u fshi."));
-      app.querySelectorAll("[data-price]").forEach(el => el.onchange = () => upd(d => { const v = +el.value; if (v > 0) d.cars.find(c => c.id === el.dataset.price).price = v; }, "Çmimi u ruajt ✓"));
-      app.querySelectorAll("[data-toggle]").forEach(el => el.onclick = () => upd(d => { const c = d.cars.find(x => x.id === el.dataset.toggle); c.active = !c.active; }, "Makina u përditësua ✓"));
-      app.querySelectorAll("[data-delcar]").forEach(el => el.onclick = () => confirm(T("Ta fshij makinën bashkë me rezervimet e saj?")) && upd(d => { const id = el.dataset.delcar; d.cars = d.cars.filter(c => c.id !== id); d.bookings = d.bookings.filter(b => b.carId !== id); d.blocks = d.blocks.filter(b => b.carId !== id); }, "Makina u fshi."));
-      app.querySelectorAll("[data-delblk]").forEach(el => el.onclick = () => upd(d => { d.blocks = d.blocks.filter(b => b.id !== el.dataset.delblk); }, "Bllokimi u hoq."));
+      app.querySelectorAll("button[data-ok]").forEach(el => el.onclick = () => act("rent_set_status", { p_id: el.dataset.ok, p_status: "approved" }, "Rezervimi u aprovua ✓"));
+      app.querySelectorAll("a[data-ok]").forEach(el => el.addEventListener("click", () => setTimeout(() => act("rent_set_status", { p_id: el.dataset.ok, p_status: "approved" }, "Rezervimi u aprovua · po hapet WhatsApp"), 0)));
+      app.querySelectorAll("[data-back]").forEach(el => el.onclick = () => act("rent_set_status", { p_id: el.dataset.back, p_status: "pending" }, "Rezervimi u kthye në pritje."));
+      app.querySelectorAll("[data-no]").forEach(el => el.onclick = () => confirm(T("Ta anuloj rezervimin?")) && act("rent_set_status", { p_id: el.dataset.no, p_status: "cancelled" }, "Rezervimi u anulua."));
+      app.querySelectorAll("[data-del]").forEach(el => el.onclick = () => confirm(T("Ta fshij?")) && act("rent_delete_booking", { p_id: el.dataset.del }, "Rezervimi u fshi."));
+      app.querySelectorAll("[data-price]").forEach(el => el.onchange = () => { const v = +el.value, c = carOf(el.dataset.price); if (v > 0 && c) act("rent_update_car", { p_id: c.id, p_price: v, p_active: c.active }, "Çmimi u ruajt ✓"); });
+      app.querySelectorAll("[data-toggle]").forEach(el => el.onclick = () => { const c = carOf(el.dataset.toggle); if (c) act("rent_update_car", { p_id: c.id, p_price: c.price, p_active: !c.active }, "Makina u përditësua ✓"); });
+      app.querySelectorAll("[data-delcar]").forEach(el => el.onclick = () => confirm(T("Ta fshij makinën bashkë me rezervimet e saj?")) && act("rent_delete_car", { p_id: el.dataset.delcar }, "Makina u fshi."));
+      app.querySelectorAll("[data-delblk]").forEach(el => el.onclick = () => act("rent_delete_block", { p_id: el.dataset.delblk }, "Bllokimi u hoq."));
       app.querySelectorAll("[data-addph]").forEach(el => el.onchange = async () => {
-        const id = el.dataset.addph, d = load(), c = d.cars.find(x => x.id === id); c.photos = c.photos || [];
-        const files = [...el.files].filter(f => f.type.startsWith("image/")).slice(0, MAXPH - c.photos.length);
+        const id = el.dataset.addph, c = carOf(id), cur = (c.photos || []).slice();
+        const files = [...el.files].filter(f => f.type.startsWith("image/")).slice(0, MAXPH - cur.length);
         if (!files.length) return; el.parentElement.firstChild.textContent = "...";
-        for (const f of files) { try { c.photos.push(await shrink(f)); } catch (e) {} }
-        if (!save(d)) { alert(T("Nuk ka vend të mjaftueshëm në shfletues. Provo më pak foto.")); }
-        render();
+        for (const f of files) { try { cur.push(await shrink(f)); } catch (e) {} }
+        setPhotos(id, cur);
       });
-      app.querySelectorAll("[data-view]").forEach(el => el.onclick = () => { const [id, i] = el.dataset.view.split(":"); openViewer(load().cars.find(c => c.id === id).photos, +i); });
-      app.querySelectorAll("[data-delph]").forEach(el => el.onclick = () => upd(d => { const [id, i] = el.dataset.delph.split(":"); d.cars.find(c => c.id === id).photos.splice(+i, 1); }));
-      app.querySelectorAll("[data-cover]").forEach(el => el.onclick = () => upd(d => { const [id, i] = el.dataset.cover.split(":"); const ph = d.cars.find(c => c.id === id).photos; ph.unshift(ph.splice(+i, 1)[0]); }));
+      app.querySelectorAll("[data-view]").forEach(el => el.onclick = () => { const [id, i] = el.dataset.view.split(":"); openViewer(carOf(id).photos, +i); });
+      app.querySelectorAll("[data-delph]").forEach(el => el.onclick = () => { const [id, i] = el.dataset.delph.split(":"), arr = (carOf(id).photos || []).slice(); arr.splice(+i, 1); setPhotos(id, arr); });
+      app.querySelectorAll("[data-cover]").forEach(el => el.onclick = () => { const [id, i] = el.dataset.cover.split(":"), arr = (carOf(id).photos || []).slice(); arr.unshift(arr.splice(+i, 1)[0]); setPhotos(id, arr); });
       if ($("cph")) $("cph").onchange = () => { const n = Math.min($("cph").files.length, MAXPH); $("cphn").textContent = n ? "📷 " + n + " " + T("foto të zgjedhura") + ($("cph").files.length > MAXPH ? " · " + T("Maksimumi: 10 foto") : "") : ""; };
       if ($("addcar")) $("addcar").onsubmit = async e => { e.preventDefault(); const p = +$("cp").value; if (!(p > 0) || $("cn").value.trim().length < 2) return;
+        const btn = e.submitter || $("addcar").querySelector("button[type=submit]"); if (btn) btn.disabled = true;
         const photos = []; for (const f of [...$("cph").files].filter(f => f.type.startsWith("image/")).slice(0, MAXPH)) { try { photos.push(await shrink(f)); } catch (x) {} }
-        const d = load(); d.cars.push({ id: uid(), name: $("cn").value.trim(), year: +$("cy").value || 2022, seats: +$("cs").value || 5, gear: $("cg").value, fuel: $("cf").value, price: p, body: $("cb").value, color: "#8b919c", active: true, photos });
-        if (!save(d)) return alert(T("Nuk ka vend të mjaftueshëm në shfletues. Provo më pak foto."));
-        render(); toast(T("Makina u shtua ✓")); };
+        const ok = await act("rent_save_car", { p_name: $("cn").value.trim(), p_year: +$("cy").value || 2022, p_seats: +$("cs").value || 5, p_gear: $("cg").value, p_fuel: $("cf").value, p_body: $("cb").value, p_price: p, p_photos: photos }, "Makina u shtua ✓");
+        if (!ok && btn) btn.disabled = false; };
       if ($("addblk")) $("addblk").onsubmit = e => { e.preventDefault(); const f = $("bf").value, t = $("bt").value; if (!f || !t || f > t) return alert(T("Kthimi duhet të jetë pas marrjes."));
-        upd(d => { if (d.bookings.some(b => b.carId === $("bc").value && b.status !== "cancelled" && overlaps(f, t, b.from, b.to))) return alert(T("Ka rezervim në ato data. Anulo atë së pari.")); d.blocks.push({ id: uid(), carId: $("bc").value, from: f, to: t, note: $("bn").value.trim() }); }, "Datat u bllokuan ✓"); };
+        act("rent_add_block", { p_car: $("bc").value, p_from: f, p_to: t, p_note: $("bn").value.trim() }, "Datat u bllokuan ✓"); };
       app.querySelectorAll("[data-copy]").forEach(el => el.onclick = () => { try { navigator.clipboard.writeText(el.dataset.copy); } catch (e) {} toast(T("U kopjua ✓")); });
       if ($("copy")) $("copy").onclick = () => { $("url").select(); try { navigator.clipboard.writeText($("url").value); } catch (e) { document.execCommand("copy"); } $("copy").textContent = T("U kopjua ✓"); };
-      if ($("reset")) $("reset").onclick = () => confirm(T("Ta rikthej demon?")) && (save(seed()), render());
+      if ($("logout")) $("logout").onclick = async () => { try { await api("rent_logout", { p_token: tok() }); } catch (e) {} localStorage.removeItem(TKEY); auth(); };
     };
+    try { await refresh(); } catch (e) { localStorage.removeItem(TKEY); return auth(/Kyçu/.test(e.message) ? "" : e.message); }
     render();
   }
 
   /* ---------- Faqja kryesore ---------- */
   function home() {
-    app.innerHTML = `<header class="hero hero--page"><div class="wrap"><div class="top"><a class="top-login" href="${withLang("?panel&demo=1")}">${T("Kyçu / Regjistrohu")}</a></div><div class="avatar" aria-hidden="true">R</div><h1>Rent a Car</h1><p>${T("Linku yt i rezervimeve për bio. Rezervim me datë, pa telefonata.")}</p></div></header>
+    app.innerHTML = `<header class="hero hero--page"><div class="wrap"><div class="top"><a class="top-login" href="${withLang("?panel")}">${T("Kyçu / Regjistrohu")}</a></div><div class="avatar" aria-hidden="true">R</div><h1>Rent a Car</h1><p>${T("Linku yt i rezervimeve për bio. Rezervim me datë, pa telefonata.")}</p></div></header>
       <main class="main"><div class="wrap">
-      <section class="card home-cta"><a class="btn" href="${withLang("?c=demo&demo=1")}">${T("Shih si e sheh klienti")}</a><a class="btn alt" href="${withLang("?panel&demo=1")}">${T("Shih çka shihni vetëm ju dhe stafi")}</a></section>
+      <section class="card home-cta"><a class="btn" href="${withLang("?panel")}">${T("Kyçu / Regjistrohu")}</a></section>
       <section class="card"><h2>${T("Si funksionon")}</h2>
         <div class="row" style="cursor:default"><span><b>1 · ${T("Shton makinat")}</b><small>${T("Foto (deri 10), çmimi për ditë, kasa dhe karburanti.")}</small></span></div>
         <div class="row" style="cursor:default"><span><b>2 · ${T("Klienti zgjedh datat")}</b><small>${T("Marrja dhe kthimi. Çmimi total llogaritet vetë dhe makina nuk rezervohet dy herë.")}</small></span></div>
         <div class="row" style="cursor:default"><span><b>3 · ${T("Ti aprovon me WhatsApp")}</b><small>${T("Çdo kërkesë vjen \"Në pritje\"; e aprovon me një klik.")}</small></span></div></section>
-      <p class="hint center">${T("Version demo: të dhënat ruhen vetëm në këtë shfletues.")}</p></div></main>`;
+      </div></main>`;
   }
   if (qs.has("panel")) panel(); else if (qs.get("c")) client(); else home();
 })();

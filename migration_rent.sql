@@ -1,0 +1,332 @@
+-- Rent a Car: biznese, makina, rezervime me ditë. Ekzekutoje një herë te Supabase → SQL Editor → Run.
+-- Përdor funksionet _slug, _tail dhe _admin që ekzistojnë nga schema.sql.
+create extension if not exists pgcrypto with schema extensions;
+
+create table if not exists rent_businesses (
+  id uuid primary key default gen_random_uuid(),
+  slug text unique not null,
+  name text not null,
+  pass_hash text not null,
+  phone text not null,
+  country text not null default 'XK' check (country in ('XK','AL','TR','DE')),
+  active_until date not null default (current_date + 10),   -- 10 ditë falas, pastaj 13€/muaj
+  approved boolean not null default true,                    -- miratim automatik; admini mund ta ndalojë
+  blocked boolean not null default false,
+  fails int not null default 0,
+  locked_until timestamptz,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists rent_businesses_phone_idx on rent_businesses (_tail(phone));
+
+create table if not exists rent_sessions (
+  token uuid primary key default gen_random_uuid(),
+  business_id uuid not null references rent_businesses on delete cascade,
+  expires_at timestamptz not null default now() + interval '30 days'
+);
+
+create table if not exists rent_cars (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references rent_businesses on delete cascade,
+  name text not null check (length(name) between 2 and 40),
+  year int not null check (year between 1990 and 2100),
+  seats int not null check (seats between 1 and 9),
+  gear text not null check (gear in ('Manual','Automatik')),
+  fuel text not null check (fuel in ('Naftë','Benzinë','Hibrid','Elektrike')),
+  body text not null default 'sedan' check (body in ('sedan','hatch','suv')),
+  price numeric not null check (price > 0 and price <= 10000),
+  active boolean not null default true,
+  photos jsonb not null default '[]',
+  created_at timestamptz not null default now()
+);
+create index if not exists rent_cars_biz_idx on rent_cars (business_id);
+
+create table if not exists rent_bookings (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references rent_businesses on delete cascade,
+  car_id uuid not null references rent_cars on delete cascade,
+  date_from date not null,
+  date_to date not null,
+  client text not null,
+  phone text not null,
+  status text not null default 'pending' check (status in ('pending','approved','cancelled')),
+  created_at timestamptz not null default now(),
+  check (date_to >= date_from)
+);
+create index if not exists rent_bookings_car_idx on rent_bookings (car_id, date_from);
+create index if not exists rent_bookings_biz_idx on rent_bookings (business_id, date_to);
+
+create table if not exists rent_blocks (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references rent_businesses on delete cascade,
+  car_id uuid not null references rent_cars on delete cascade,
+  date_from date not null,
+  date_to date not null,
+  note text not null default '',
+  check (date_to >= date_from)
+);
+create index if not exists rent_blocks_car_idx on rent_blocks (car_id, date_from);
+
+-- Askush nuk i lexon tabelat direkt; gjithçka kalon nëpër funksionet më poshtë.
+alter table rent_businesses enable row level security;
+alter table rent_sessions enable row level security;
+alter table rent_cars enable row level security;
+alter table rent_bookings enable row level security;
+alter table rent_blocks enable row level security;
+revoke all on rent_businesses, rent_sessions, rent_cars, rent_bookings, rent_blocks from anon, authenticated;
+
+create or replace function _rent_auth(p_token uuid) returns uuid language plpgsql security definer set search_path = public as $$
+declare v uuid;
+begin
+  select business_id into v from rent_sessions where token = p_token and expires_at > now();
+  if v is null then raise exception 'Kyçu sërish.'; end if;
+  return v;
+end $$;
+revoke execute on function _rent_auth(uuid) from public, anon, authenticated;
+
+create or replace function _rent_photos_ok(p jsonb) returns boolean language plpgsql immutable as $$
+declare x jsonb;
+begin
+  if p is null or jsonb_typeof(p) <> 'array' or jsonb_array_length(p) > 10 then return false; end if;
+  for x in select * from jsonb_array_elements(p) loop
+    if jsonb_typeof(x) <> 'string' or (x #>> '{}') not like 'data:image/jpeg;base64,%' or length(x #>> '{}') > 110000 then return false; end if;
+  end loop;
+  return true;
+end $$;
+revoke execute on function _rent_photos_ok(jsonb) from public, anon, authenticated;
+
+-- ---------- Regjistrimi dhe hyrja ----------
+create or replace function rent_register(p_name text, p_password text, p_phone text, p_country text) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare s text := _slug(p_name); v uuid; t uuid;
+begin
+  if length(s) < 3 or length(p_name) > 50 then raise exception 'Emri i biznesit duhet të ketë 3 deri 50 shkronja.'; end if;
+  if length(p_password) < 8 then raise exception 'Fjalëkalimi duhet së paku 8 shenja.'; end if;
+  if p_country not in ('XK','AL','TR','DE') then raise exception 'Të dhëna të pavlefshme.'; end if;
+  if exists (select 1 from rent_businesses where slug = s) then raise exception 'Ky emër është i zënë.'; end if;
+  if length(_tail(p_phone)) < 8 then raise exception 'Shkruaj telefonin e biznesit.'; end if;
+  if exists (select 1 from rent_businesses where _tail(phone) = _tail(p_phone)) then raise exception 'Ky numër telefoni është i regjistruar.'; end if;
+  if (select count(*) from rent_businesses where created_at > now() - interval '1 hour') >= 20
+    then raise exception 'Shumë regjistrime për pak kohë. Provo më vonë.'; end if;
+  insert into rent_businesses (slug, name, pass_hash, phone, country)
+    values (s, trim(p_name), crypt(p_password, gen_salt('bf')), left(p_phone, 20), p_country) returning id into v;
+  insert into rent_sessions (business_id) values (v) returning token into t;
+  return json_build_object('token', t);
+end $$;
+
+create or replace function rent_login(p_phone text, p_password text) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare b rent_businesses; t uuid;
+begin
+  select * into b from rent_businesses where _tail(phone) = _tail(p_phone) for update;
+  if b.id is null then return json_build_object('error', 'Numri ose fjalëkalimi është gabim.'); end if;
+  if b.locked_until > now() then return json_build_object('error', 'Shumë tentime. Provo pas 15 minutash.'); end if;
+  if b.pass_hash <> crypt(p_password, b.pass_hash) then
+    update rent_businesses set fails = case when fails >= 4 then 0 else fails + 1 end,
+      locked_until = case when fails >= 4 then now() + interval '15 minutes' end where id = b.id;
+    return json_build_object('error', 'Numri ose fjalëkalimi është gabim.');
+  end if;
+  update rent_businesses set fails = 0, locked_until = null where id = b.id;
+  insert into rent_sessions (business_id) values (b.id) returning token into t;
+  return json_build_object('token', t);
+end $$;
+
+create or replace function rent_logout(p_token uuid) returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from rent_sessions where token = p_token;
+  return '{}';
+end $$;
+
+-- ---------- Faqja e klientit ----------
+create or replace function rent_get_business(p_slug text) returns json
+language plpgsql security definer set search_path = public as $$
+declare b rent_businesses;
+begin
+  select * into b from rent_businesses where slug = p_slug;
+  if b.id is null then raise exception 'Ky biznes nuk ekziston.'; end if;
+  return json_build_object('name', b.name, 'slug', b.slug, 'country', b.country,
+    'active', b.approved and not b.blocked and b.active_until >= current_date,
+    'cars', (select coalesce(json_agg(json_build_object('id', c.id, 'name', c.name, 'year', c.year, 'seats', c.seats,
+        'gear', c.gear, 'fuel', c.fuel, 'body', c.body, 'price', c.price,
+        'photos', case when jsonb_array_length(c.photos) > 0 then jsonb_build_array(c.photos -> 0) else '[]'::jsonb end,
+        'nphotos', jsonb_array_length(c.photos)) order by c.created_at), '[]')
+      from rent_cars c where c.business_id = b.id and c.active),
+    'busy', (select coalesce(json_agg(json_build_object('carId', x.car_id, 'from', x.date_from, 'to', x.date_to)), '[]') from (
+        select car_id, date_from, date_to from rent_bookings where business_id = b.id and status <> 'cancelled' and date_to >= current_date
+        union all
+        select car_id, date_from, date_to from rent_blocks where business_id = b.id and date_to >= current_date) x));
+end $$;
+
+create or replace function rent_car_photos(p_slug text, p_car uuid) returns json
+language sql security definer set search_path = public stable as $$
+  select coalesce((select c.photos::json from rent_cars c join rent_businesses b on b.id = c.business_id
+    where b.slug = p_slug and c.id = p_car and c.active), '[]'::json)
+$$;
+
+create or replace function rent_book(p_slug text, p_car uuid, p_from date, p_to date, p_name text, p_phone text) returns json
+language plpgsql security definer set search_path = public as $$
+declare b rent_businesses; c rent_cars; n date;
+begin
+  select * into b from rent_businesses where slug = p_slug for update;   -- ndalon rezervimet e dyfishta
+  if b.id is null or not b.approved or b.blocked or b.active_until < current_date then raise exception 'Rezervimet nuk janë aktive.'; end if;
+  n := (now() at time zone (case b.country when 'TR' then 'Europe/Istanbul' when 'DE' then 'Europe/Berlin' else 'Europe/Tirane' end))::date;
+  select * into c from rent_cars where id = p_car and business_id = b.id and active;
+  if c.id is null then raise exception 'Makina nuk ekziston.'; end if;
+  if length(trim(p_name)) < 2 or length(p_name) > 40 or length(regexp_replace(p_phone, '\D', '', 'g')) < 8 or length(p_phone) > 20
+    then raise exception 'Kontrollo emrin dhe numrin.'; end if;
+  if p_from is null or p_to is null or p_to < p_from or p_from < n or p_from > n + 365 or p_to - p_from > 60
+    then raise exception 'Kjo datë nuk lejohet.'; end if;
+  if exists (select 1 from rent_bookings where car_id = c.id and status <> 'cancelled' and date_from <= p_to and date_to >= p_from)
+     or exists (select 1 from rent_blocks where car_id = c.id and date_from <= p_to and date_to >= p_from)
+    then raise exception 'Makina nuk është e lirë në këto data.'; end if;
+  if (select count(*) from rent_bookings where business_id = b.id and phone = p_phone and date_to >= n and status <> 'cancelled') >= 3
+    then raise exception 'Ke arritur numrin maksimal të rezervimeve.'; end if;
+  if (select count(*) from rent_bookings where business_id = b.id and created_at > now() - interval '10 minutes') >= 10
+    then raise exception 'Shumë rezervime për pak kohë. Provo më vonë.'; end if;
+  insert into rent_bookings (business_id, car_id, date_from, date_to, client, phone)
+    values (b.id, c.id, p_from, p_to, trim(p_name), p_phone);
+  return '{}';
+end $$;
+
+-- ---------- Paneli i biznesit ----------
+create or replace function rent_owner_data(p_token uuid) returns json
+language plpgsql security definer set search_path = public as $$
+declare v uuid := _rent_auth(p_token); b rent_businesses;
+begin
+  select * into b from rent_businesses where id = v;
+  return json_build_object('name', b.name, 'slug', b.slug, 'phone', b.phone, 'country', b.country,
+    'active_until', b.active_until, 'approved', b.approved, 'blocked', b.blocked,
+    'cars', (select coalesce(json_agg(json_build_object('id', c.id, 'name', c.name, 'year', c.year, 'seats', c.seats,
+        'gear', c.gear, 'fuel', c.fuel, 'body', c.body, 'price', c.price, 'active', c.active,
+        'photos', case when jsonb_array_length(c.photos) > 0 then jsonb_build_array(c.photos -> 0) else '[]'::jsonb end,
+        'nphotos', jsonb_array_length(c.photos)) order by c.created_at), '[]') from rent_cars c where c.business_id = v),
+    'bookings', (select coalesce(json_agg(json_build_object('id', k.id, 'carId', k.car_id, 'from', k.date_from, 'to', k.date_to,
+        'client', k.client, 'phone', k.phone, 'status', k.status) order by k.date_from), '[]')
+      from rent_bookings k where k.business_id = v and k.date_to >= current_date - 60),
+    'blocks', (select coalesce(json_agg(json_build_object('id', x.id, 'carId', x.car_id, 'from', x.date_from, 'to', x.date_to, 'note', x.note) order by x.date_from), '[]')
+      from rent_blocks x where x.business_id = v and x.date_to >= current_date));
+end $$;
+
+create or replace function rent_owner_photos(p_token uuid) returns json
+language plpgsql security definer set search_path = public as $$
+declare v uuid := _rent_auth(p_token);
+begin
+  return (select coalesce(json_object_agg(c.id, c.photos), '{}') from rent_cars c where c.business_id = v);
+end $$;
+
+create or replace function rent_set_status(p_token uuid, p_id uuid, p_status text) returns json
+language plpgsql security definer set search_path = public as $$
+declare v uuid := _rent_auth(p_token); x rent_bookings;
+begin
+  if p_status not in ('pending','approved','cancelled') then raise exception 'Të dhëna të pavlefshme.'; end if;
+  perform 1 from rent_businesses where id = v for update;
+  select * into x from rent_bookings where id = p_id and business_id = v;
+  if x.id is null then return '{}'; end if;
+  if x.status = 'cancelled' and p_status <> 'cancelled' and (
+       exists (select 1 from rent_bookings o where o.car_id = x.car_id and o.id <> x.id and o.status <> 'cancelled' and o.date_from <= x.date_to and o.date_to >= x.date_from)
+    or exists (select 1 from rent_blocks o where o.car_id = x.car_id and o.date_from <= x.date_to and o.date_to >= x.date_from))
+    then raise exception 'Makina është zënë në ato data.'; end if;
+  update rent_bookings set status = p_status where id = x.id;
+  return '{}';
+end $$;
+
+create or replace function rent_delete_booking(p_token uuid, p_id uuid) returns json
+language plpgsql security definer set search_path = public as $$
+declare v uuid := _rent_auth(p_token);
+begin
+  delete from rent_bookings where id = p_id and business_id = v;
+  return '{}';
+end $$;
+
+create or replace function rent_save_car(p_token uuid, p_name text, p_year int, p_seats int, p_gear text, p_fuel text, p_body text, p_price numeric, p_photos jsonb) returns json
+language plpgsql security definer set search_path = public as $$
+declare v uuid := _rent_auth(p_token);
+begin
+  if (select count(*) from rent_cars where business_id = v) >= 40 then raise exception 'Ke arritur numrin maksimal të makinave.'; end if;
+  if not _rent_photos_ok(coalesce(p_photos, '[]'::jsonb)) then raise exception 'Fotot nuk janë të vlefshme.'; end if;
+  insert into rent_cars (business_id, name, year, seats, gear, fuel, body, price, photos)
+    values (v, trim(p_name), p_year, p_seats, p_gear, p_fuel, p_body, p_price, coalesce(p_photos, '[]'::jsonb));
+  return '{}';
+end $$;
+
+create or replace function rent_update_car(p_token uuid, p_id uuid, p_price numeric, p_active boolean) returns json
+language plpgsql security definer set search_path = public as $$
+declare v uuid := _rent_auth(p_token);
+begin
+  if p_price is null or p_price <= 0 or p_price > 10000 then raise exception 'Të dhëna të pavlefshme.'; end if;
+  update rent_cars set price = p_price, active = coalesce(p_active, active) where id = p_id and business_id = v;
+  return '{}';
+end $$;
+
+create or replace function rent_set_photos(p_token uuid, p_id uuid, p_photos jsonb) returns json
+language plpgsql security definer set search_path = public as $$
+declare v uuid := _rent_auth(p_token);
+begin
+  if not _rent_photos_ok(p_photos) then raise exception 'Fotot nuk janë të vlefshme.'; end if;
+  update rent_cars set photos = p_photos where id = p_id and business_id = v;
+  return '{}';
+end $$;
+
+create or replace function rent_delete_car(p_token uuid, p_id uuid) returns json
+language plpgsql security definer set search_path = public as $$
+declare v uuid := _rent_auth(p_token);
+begin
+  delete from rent_cars where id = p_id and business_id = v;
+  return '{}';
+end $$;
+
+create or replace function rent_add_block(p_token uuid, p_car uuid, p_from date, p_to date, p_note text) returns json
+language plpgsql security definer set search_path = public as $$
+declare v uuid := _rent_auth(p_token);
+begin
+  perform 1 from rent_businesses where id = v for update;
+  if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 365 then raise exception 'Kthimi duhet të jetë pas marrjes.'; end if;
+  if not exists (select 1 from rent_cars where id = p_car and business_id = v) then raise exception 'Makina nuk ekziston.'; end if;
+  if exists (select 1 from rent_bookings where car_id = p_car and status <> 'cancelled' and date_from <= p_to and date_to >= p_from)
+    then raise exception 'Ka rezervim në ato data. Anulo atë së pari.'; end if;
+  insert into rent_blocks (business_id, car_id, date_from, date_to, note) values (v, p_car, p_from, p_to, left(trim(coalesce(p_note, '')), 40));
+  return '{}';
+end $$;
+
+create or replace function rent_delete_block(p_token uuid, p_id uuid) returns json
+language plpgsql security definer set search_path = public as $$
+declare v uuid := _rent_auth(p_token);
+begin
+  delete from rent_blocks where id = p_id and business_id = v;
+  return '{}';
+end $$;
+
+-- ---------- Admini i platformës (e njëjta hyrje si admini kryesor) ----------
+create or replace function rent_admin_list(p_token uuid) returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _admin(p_token);
+  return (select coalesce(json_agg(json_build_object(
+    'name', b.name, 'slug', b.slug, 'phone', b.phone, 'country', b.country, 'created', b.created_at::date,
+    'active_until', b.active_until, 'approved', b.approved, 'blocked', b.blocked,
+    'cars', (select coalesce(json_agg(json_build_object('id', c.id, 'name', c.name, 'year', c.year, 'gear', c.gear, 'fuel', c.fuel, 'price', c.price, 'active', c.active) order by c.created_at), '[]') from rent_cars c where c.business_id = b.id),
+    'bookings', (select coalesce(json_agg(json_build_object('id', k.id, 'carId', k.car_id, 'from', k.date_from, 'to', k.date_to, 'client', k.client, 'status', k.status)), '[]') from rent_bookings k where k.business_id = b.id),
+    'blocks', (select coalesce(json_agg(json_build_object('carId', x.car_id, 'from', x.date_from, 'to', x.date_to)), '[]') from rent_blocks x where x.business_id = b.id and x.date_to >= current_date)
+  ) order by b.created_at desc), '[]') from rent_businesses b);
+end $$;
+
+create or replace function rent_admin_action(p_token uuid, p_slug text, p_action text) returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _admin(p_token);
+  update rent_businesses set
+    approved = approved or p_action = 'approve',
+    blocked = case p_action when 'block' then true when 'unblock' then false else blocked end,
+    active_until = case when p_action = 'month' then (greatest(active_until, current_date) + interval '1 month')::date else active_until end
+  where slug = p_slug;
+  return '{}';
+end $$;
+
+grant execute on function rent_register(text, text, text, text), rent_login(text, text), rent_logout(uuid),
+  rent_get_business(text), rent_car_photos(text, uuid), rent_book(text, uuid, date, date, text, text),
+  rent_owner_data(uuid), rent_owner_photos(uuid), rent_set_status(uuid, uuid, text), rent_delete_booking(uuid, uuid),
+  rent_save_car(uuid, text, int, int, text, text, text, numeric, jsonb), rent_update_car(uuid, uuid, numeric, boolean),
+  rent_set_photos(uuid, uuid, jsonb), rent_delete_car(uuid, uuid), rent_add_block(uuid, uuid, date, date, text), rent_delete_block(uuid, uuid),
+  rent_admin_list(uuid), rent_admin_action(uuid, text, text) to anon, authenticated;
+
+notify pgrst, 'reload schema';
