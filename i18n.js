@@ -642,10 +642,10 @@
   };
   // Mesazhi në WhatsApp shkruhet në gjuhën që e ka përdorur klienti.
   const WA = {
-    sq: (c, b, d, h, s) => `Përshëndetje ${c}, rezervimi juaj te ${b} ` + ({ approved: "u konfirmua.", cancelled: "u anulua." }[s] || "është në shqyrtim.") + ` Data dhe ora: ${d}, ${h}.`,
-    en: (c, b, d, h, s) => `Hello ${c}, your booking at ${b} ` + ({ approved: "is confirmed.", cancelled: "has been cancelled." }[s] || "is being reviewed.") + ` Date and time: ${d}, ${h}.`,
-    tr: (c, b, d, h, s) => `Merhaba ${c}, ${b} işletmesindeki randevunuz ` + ({ approved: "onaylandı.", cancelled: "iptal edildi." }[s] || "inceleniyor.") + ` Tarih ve saat: ${d}, ${h}.`,
-    de: (c, b, d, h, s) => `Hallo ${c}, deine Buchung bei ${b} ` + ({ approved: "wurde bestätigt.", cancelled: "wurde storniert." }[s] || "wird noch geprüft.") + ` Datum und Uhrzeit: ${d}, ${h}.`
+    sq: (c, b, d, h, s, v) => `Përshëndetje ${c}, rezervimi juaj te ${b} ` + ({ approved: "u konfirmua.", cancelled: "u anulua." }[s] || "është në shqyrtim.") + (v ? ` Shërbimi: ${v}.` : "") + ` Data dhe ora: ${d}, ${h}.`,
+    en: (c, b, d, h, s, v) => `Hello ${c}, your booking at ${b} ` + ({ approved: "is confirmed.", cancelled: "has been cancelled." }[s] || "is being reviewed.") + (v ? ` Service: ${v}.` : "") + ` Date and time: ${d}, ${h}.`,
+    tr: (c, b, d, h, s, v) => `Merhaba ${c}, ${b} işletmesindeki randevunuz ` + ({ approved: "onaylandı.", cancelled: "iptal edildi." }[s] || "inceleniyor.") + (v ? ` Hizmet: ${v}.` : "") + ` Tarih ve saat: ${d}, ${h}.`,
+    de: (c, b, d, h, s, v) => `Hallo ${c}, deine Buchung bei ${b} ` + ({ approved: "wurde bestätigt.", cancelled: "wurde storniert." }[s] || "wird noch geprüft.") + (v ? ` Leistung: ${v}.` : "") + ` Datum und Uhrzeit: ${d}, ${h}.`
   };
 
   let stored = null;

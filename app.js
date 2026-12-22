@@ -620,7 +620,7 @@
     const demoBookings = list.filter(x => x.is_demo).length;
 
     const STATUS = { pending: "Në pritje", approved: "Aprovuar", cancelled: "Anuluar" };
-    const waUrl = x => "https://wa.me/" + wa(x.phone || "") + "?text=" + encodeURIComponent((WA[x.lang] || WA.sq)(x.client, b.name, niceIn(x.lang, x.date), hm(x.start), STATUS[x.status] ? x.status : "pending"));
+    const waUrl = x => "https://wa.me/" + wa(x.phone || "") + "?text=" + encodeURIComponent((WA[x.lang] || WA.sq)(x.client, b.name, niceIn(x.lang, x.date), hm(x.start), STATUS[x.status] ? x.status : "pending", x.service));
     const phoneLink = x => (x.phone ? ` · <a class="tel" target="_blank" rel="noopener" href="${esc(waUrl(x))}">${esc(x.phone)}</a>` : "")
       + (igUser(x.instagram) ? ` · <a class="tel" target="_blank" rel="noopener" href="https://www.instagram.com/${esc(igUser(x.instagram))}/">📷 @${esc(igUser(x.instagram))}</a>` : "");
     const bookingRow = x => {
