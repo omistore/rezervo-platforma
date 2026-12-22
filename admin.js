@@ -1,0 +1,95 @@
+// Paneli i pronarit të platformës: miraton bizneset dhe sheh punën e tyre (vetëm numra, jo të dhëna klientësh).
+(function () {
+  const { api, DEMO, today } = window.DATA;
+  const app = document.getElementById("app");
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const TK = "rez_admin" + (DEMO ? "_demo" : "");
+  const token = () => sessionStorage.getItem(TK);
+  const hero = sub => `<header class="hero"><div class="wrap"><h1>Admin <i>Rezervo</i></h1><p>${sub}</p></div></header>`;
+  let filter = "all", search = "";
+
+  function login(msg) {
+    app.innerHTML = hero("Vetëm për pronarin e platformës") + `<main class="main"><div class="wrap"><form class="card" id="f">
+      <input id="user" type="text" autocomplete="username" placeholder="Emri i përdoruesit" value="admin" maxlength="64" required>
+      <input id="pw" type="password" autocomplete="current-password" placeholder="Fjalëkalimi i adminit" required>
+      <div class="err" role="alert">${esc(msg || "")}</div><button class="btn">Kyçu</button>
+      </form></div></main>`;
+    $("f").onsubmit = async e => {
+      e.preventDefault();
+      try { const r = await api("admin_login", { p_username: $("user").value.trim(), p_password: $("pw").value }); sessionStorage.setItem(TK, r.token); render(); }
+      catch (x) { login(x.message); }
+    };
+  }
+
+  const state = b => b.blocked ? "blocked" : !b.approved ? "pending" : b.active_until && b.active_until < today() ? "expired" : "active";
+  const LABEL = { pending: "Pret miratim", active: "Aktiv", expired: "Skaduar", blocked: "I ndalur" };
+  const BADGE = { pending: "", active: "approved", expired: "cancelled", blocked: "cancelled" };
+
+  const daysLeft = b => b.active_until ? Math.round((new Date(b.active_until + "T12:00") - new Date(today() + "T12:00")) / 864e5) : null;
+
+  // Njoftimi për biznesin: hapet WhatsApp me mesazhin gati; e dërgon vetë pronari.
+  function waLink(b) {
+    let n = String(b.phone).replace(/\D/g, "");
+    if (n.startsWith("00")) n = n.slice(2); else if (n.startsWith("0")) n = ({ XK: "383", AL: "355", TR: "90", DE: "49" }[b.country] || "383") + n.slice(1);
+    const st = state(b), left = daysLeft(b), tr = b.country === "TR", de = b.country === "DE";
+    const text = st === "blocked" ? (de ? "dein Konto wurde gesperrt. Bitte kontaktiere uns." : tr ? "hesabınız durduruldu. Bizimle iletişime geçin." : "llogaria juaj është ndalur. Na kontaktoni.")
+      : st === "expired" ? (de ? "dein Abonnement ist abgelaufen (13€ pro Monat)." : tr ? "aboneliğiniz sona erdi (ayda 13€)." : "abonimi juaj ka skaduar (13€ në muaj).")
+      : st === "pending" ? (de ? "deine Registrierung ist eingegangen und wartet auf Freigabe." : tr ? "kaydınız alındı, onay bekliyor." : "regjistrimi juaj u pranua dhe pret miratimin.")
+      : left !== null && left <= 3 ? (de ? "dein Abonnement läuft in " + left + " Tagen ab (13€ pro Monat)." : tr ? "aboneliğiniz " + left + " gün sonra bitiyor (ayda 13€)." : "abonimi juaj skadon pas " + left + " ditësh (13€ në muaj).")
+      : (de ? "dein Konto ist aktiv. Kunden können Termine buchen." : tr ? "hesabınız aktif. Müşteriler randevu alabilir." : "llogaria juaj është aktive. Klientët mund të rezervojnë.");
+    return "https://wa.me/" + n + "?text=" + encodeURIComponent((de ? "Hallo " : tr ? "Merhaba " : "Përshëndetje ") + b.name + ", " + text);
+  }
+
+  async function render() {
+    if (!token()) return login();
+    let list;
+    try { list = await api("admin_list", { p_token: token() }); }
+    catch (e) { sessionStorage.removeItem(TK); return login(e.message); }
+    const count = k => list.filter(b => state(b) === k).length;
+    const soon = list.filter(b => state(b) === "active" && daysLeft(b) !== null && daysLeft(b) <= 3).length;
+    const news = [[count("pending"), "biznese presin miratimin tënd"], [soon, "abonime skadojnë brenda 3 ditësh"], [count("expired"), "abonime kanë skaduar"]].filter(x => x[0]);
+    document.title = (count("pending") ? "(" + count("pending") + ") " : "") + "Admin · Rezervo Online";
+
+    app.innerHTML = hero(`${list.length} biznese · ${count("pending")} presin miratim · ${count("active")} aktive`) +
+      `<main class="main"><div class="wrap">
+      <section class="card" role="status"><h2>Njoftime</h2>${news.length ? news.map(x => `<p class="hint"><strong>${x[0]}</strong> ${x[1]}</p>`).join("") : `<p class="hint">Asgjë e re.</p>`}</section>
+      <nav class="jump">${[["all", "Të gjitha"], ["pending", "Presin"], ["active", "Aktive"], ["expired", "Skaduara"], ["blocked", "Të ndalura"]].map(([k, t]) => `<button type="button" class="chip" data-filter="${k}" aria-pressed="${filter === k}">${t}</button>`).join("")}</nav>
+      <input id="q" type="search" placeholder="Kërko me emër ose numër" value="${esc(search)}">
+      <div id="list"></div>
+      <button type="button" class="btn alt" id="out">Dil</button></div></main>`;
+
+    function draw() {
+      const q = search.toLowerCase();
+      const shown = list.filter(b => (filter === "all" || state(b) === filter) && (b.name + " " + b.phone).toLowerCase().includes(q));
+      $("list").innerHTML = shown.length ? shown.map(b => {
+        const st = state(b), s = esc(b.slug);
+        return `<section class="card ${BADGE[st]}"><div class="head"><h2>${esc(b.name)}</h2><em class="badge">${LABEL[st]}</em></div>
+          <p class="hint">${esc(b.phone)} · ${esc(b.country)}${b.created ? " · regjistruar " + esc(b.created) : ""}<br>
+          Abonimi deri: <strong>${esc(b.active_until || "pa afat (demo)")}</strong></p>
+          <p class="hint">Shërbime: ${b.services.length ? b.services.map(esc).join(", ") : "asnjë"}<br>
+          Rezervime: <strong>${+b.total}</strong> · në pritje ${+b.pending} · aprovuar ${+b.done} · anuluar ${+b.cancelled}</p>
+          <div class="acts">${!b.approved && !b.blocked ? `<button type="button" class="chip ok" data-act="approve" data-s="${s}">Mirato</button>` : ""}
+          ${b.blocked ? `<button type="button" class="chip ok" data-act="unblock" data-s="${s}">Zhblloko</button>` : `<button type="button" class="chip no" data-act="block" data-s="${s}">Ndalo</button>`}
+          <button type="button" class="chip" data-act="month" data-s="${s}">+1 muaj (pagoi)</button>
+          <a class="chip" target="_blank" rel="noopener" href="${esc(waLink(b))}">Njofto në WhatsApp</a>
+          <a class="chip" target="_blank" href="index.html?b=${encodeURIComponent(b.slug)}">Hape faqen</a></div></section>`;
+      }).join("") : `<p class="hint center">Asnjë biznes këtu.</p>`;
+    }
+    draw();
+    $("q").oninput = () => { search = $("q").value; draw(); };
+    app.querySelector("main").onclick = async e => {
+      const el = e.target.closest("button"); if (!el) return;
+      if (el.dataset.filter) { filter = el.dataset.filter; return render(); }
+      if (!el.dataset.act) return;
+      const ask = { block: "Ta ndaloj këtë biznes? Klientët s'do të mund të rezervojnë.", month: "Ta zgjat abonimin me 1 muaj?" }[el.dataset.act];
+      if (ask && !confirm(ask)) return;
+      try { await api("admin_action", { p_token: token(), p_slug: el.dataset.s, p_action: el.dataset.act }); const y = scrollY; await render(); scrollTo(0, y); }
+      catch (x) { alert(x.message); }
+    };
+    $("out").onclick = () => { sessionStorage.removeItem(TK); login(); };
+  }
+  render();
+  // rifreskim çdo minutë, që regjistrimet e reja të shfaqen vetë (jo derisa po shkruan)
+  setInterval(() => { if (token() && !document.hidden && document.activeElement?.id !== "q") { const y = scrollY; render().then(() => scrollTo(0, y)); } }, 60000);
+})();
