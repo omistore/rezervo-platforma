@@ -15,6 +15,7 @@
   const short = s => { const d = new Date(s + "T12:00:00"); return d.getDate() + " " + MON[d.getMonth()]; };
   const hero = sub => `<header class="hero"><div class="wrap"><h1>Admin <i>Rent a Car</i></h1><p>${sub}</p></div></header>`;
   let filter = "all", search = "", openChat = null, chatInfo = {};
+  const resetLink = b => { let n = String(b.phone || "").replace(/\D/g, ""); if (n.startsWith("00")) n = n.slice(2); else if (n.startsWith("0")) n = "383" + n.slice(1); else if (n.length <= 9) n = "383" + n; return "https://wa.me/" + n + "?text=" + encodeURIComponent("Përshëndetje " + b.name + ", kodi juaj për fjalëkalim të ri është " + b.reset_code + ". Vlen 24 orë."); };
   const fmtAt = iso => { try { const d = new Date(iso); return d.toLocaleDateString("sv").slice(5) + " " + d.toTimeString().slice(0, 5); } catch (e) { return ""; } };
 
   function login(msg) {
@@ -96,7 +97,7 @@
           .map(x => `<small>${short(x.from)} → ${short(x.to)} · ${esc((b.cars.find(c => c.id === x.carId) || { name: "—" }).name)} · ${esc(x.client)} <em>${x.status === "pending" ? "në pritje" : "aprovuar"}</em></small>`).join("");
         return `<section class="card ${BADGE[st]}"><div class="head"><h2>${esc(b.name)}</h2><em class="badge">${LABEL[st]}</em></div>
           <p class="hint">${esc(b.phone)} · ${esc(b.country || "XK")}<br>Abonimi deri: <strong>${esc(b.active_until || "pa afat (demo)")}</strong>${left !== null ? ` (${left < 0 ? "skaduar" : left + " ditë"})` : ""}</p>
-          <div class="a-mini"><div><b>${b.cars.length}</b><small>makina</small></div><div><b>${s.total}</b><small>rezervime</small></div><div><b>${s.pending}</b><small>në pritje</small></div><div><b>${eur(s.revenue)}</b><small>të ardhura</small></div></div>
+          ${b.reset_code ? `<p class="hint">🔑 Kodi për fjalëkalim të ri: <strong>${esc(b.reset_code)}</strong> · <a target="_blank" rel="noopener" href="${esc(resetLink(b))}">Dërgoje në WhatsApp</a></p>` : ""}<div class="a-mini"><div><b>${b.cars.length}</b><small>makina</small></div><div><b>${s.total}</b><small>rezervime</small></div><div><b>${s.pending}</b><small>në pritje</small></div><div><b>${eur(s.revenue)}</b><small>të ardhura</small></div></div>
           <p class="hint">Aprovuar ${s.approved} · anuluar ${s.cancelled} · ditë qiraje ${s.days} · potenciale në pritje ${eur(s.potential)}<br>Sot: ${s.pickups} marrje · ${s.returns} kthime · ${s.out} jashtë</p>
           <h3 class="a-h3">Flota</h3>${fleet || `<p class="hint">Asnjë makinë.</p>`}
           ${next ? `<h3 class="a-h3">Rezervimet e ardhshme</h3><p class="hint a-next">${next}</p>` : ""}
@@ -105,7 +106,7 @@
           <button type="button" class="chip" data-act="month" data-s="${esc(b.slug)}" title="Zgjat abonimin me 1 muaj pasi të ketë paguar">+1 muaj (pagoi)</button>
           <a class="chip" target="_blank" rel="noopener" href="${esc(waLink(b))}" title="Hap WhatsApp me mesazhin gati">Njofto në WhatsApp</a>
           <button type="button" class="chip" data-chat="${esc(b.slug)}">Mesazhe${chatInfo[b.slug] && +chatInfo[b.slug].unread ? ` <b class="count">${+chatInfo[b.slug].unread}</b>` : ""}</button>
-          <a class="chip" target="_blank" href="index.html?c=${esc(b.slug)}">Faqja e klientit</a></div>${openChat === b.slug ? `<div class="chat-thread" id="adminthread">${thread.length ? thread.map(m => `<div class="msg ${m.from_admin ? "out" : "in"}"><span>${esc(m.body)}</span><small>${esc(fmtAt(m.at))}</small></div>`).join("") : "<p class=\"hint\">Asnjë mesazh.</p>"}</div><form class="chat-form" id="areplyform"><textarea id="areply" rows="2" maxlength="1000" placeholder="Përgjigju..."></textarea><button class="btn">Dërgo</button></form><div class="err" id="areplyerr" role="alert"></div>` : ""}</section>`;
+          <a class="chip" target="_blank" href="index.html?c=${esc(b.slug)}">Faqja e klientit</a></div>${openChat === b.slug ? `<div class="chat-thread" id="adminthread">${thread.length ? thread.map(m => `<div class="msg ${m.from_admin ? "out" : "in"}">${m.image ? `<img class="chat-img" src="${esc(m.image)}" alt="">` : ""}${m.body ? `<span>${esc(m.body)}</span>` : ""}<small>${esc(fmtAt(m.at))}</small></div>`).join("") : "<p class=\"hint\">Asnjë mesazh.</p>"}</div><form class="chat-form" id="areplyform"><textarea id="areply" rows="2" maxlength="1000" placeholder="Përgjigju..."></textarea><button class="btn">Dërgo</button></form><div class="err" id="areplyerr" role="alert"></div>` : ""}</section>`;
       }).join("") : `<p class="hint center">Asnjë kompani këtu.</p>`;
     };
     draw();
