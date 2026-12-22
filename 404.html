@@ -496,18 +496,18 @@ body:has(.hero--booking){background:var(--bg)}
 @media(prefers-reduced-motion:reduce){.home-cta .btn,.home-benefits div{transition:none}}
 .cal-nav{display:flex;align-items:center;justify-content:space-between;margin:12px 0 4px}.cal-nav b{font:500 20px Fraunces,serif;color:var(--green);text-transform:capitalize}.cal-nav .chip{width:40px;height:40px;padding:0;font-size:22px;line-height:1;border-radius:50%}
 .cal-d.free{background:#c9ecd1;border-color:#8fd0a0;color:#14532d}
-.cal-d.busy{background:#d64545;border-color:#b83232;color:#fff}.cal-d.busy i{background:#fff;color:#b83232}
-.cal-key.free{background:#8fd0a0}.cal-key.busy{background:#d64545}
-/* Termini i zënë: i kuq i plotë */
-.sl:disabled,.booking .sl:disabled{opacity:1;background:#d64545;border-color:#b83232;color:#fff;text-decoration:line-through;text-decoration-color:#ffffffaa;box-shadow:none}
-:root[data-theme="midnight"] .sl:disabled{background:#d64545;border-color:#b83232;color:#fff}
-/* Rezervimi i aprovuar: i gjithë boxi i kuq */
-.row.bk.approved{background:#d64545;border-color:#b83232;color:#fff;box-shadow:0 6px 16px #d6454538}
-.row.bk.approved small,.row.bk.approved b,.row.bk.approved span{color:#fff}
-.row.bk.approved a{color:#fff;text-decoration-color:#ffffffaa}
-.row.bk.approved .badge{background:#fff;color:#b83232}
-.row.bk.approved .chip{background:#fff;border-color:#fff;color:#8f2020}
-.row.bk.approved .chip.no{background:transparent;border-color:#ffffffcc;color:#fff}
+.cal-d.busy{background:#f8d4d4;border-color:#e8a0a0;color:#8f2020}.cal-d.busy i{background:#fff;color:#8f2020}
+.cal-key.free{background:#8fd0a0}.cal-key.busy{background:#e8a0a0}
+/* Termini i zënë: i kuq i lehtë */
+.sl:disabled,.booking .sl:disabled{opacity:1;background:#f8d4d4;border-color:#e8a0a0;color:#8f2020;text-decoration:line-through;text-decoration-color:#8f202099;box-shadow:none}
+:root[data-theme="midnight"] .sl:disabled{background:#f8d4d4;border-color:#e8a0a0;color:#8f2020}
+/* Rezervimi i aprovuar: i gjithë boxi jeshil i lehtë */
+.row.bk.approved{background:#c9ecd1;border-color:#8fd0a0;color:#14532d;box-shadow:0 6px 16px #8fd0a038}
+.row.bk.approved small,.row.bk.approved b,.row.bk.approved span{color:#14532d}
+.row.bk.approved a{color:#14532d;text-decoration-color:#14532daa}
+.row.bk.approved .badge{background:#fff;color:#14532d}
+.row.bk.approved .chip{background:#fff;border-color:#fff;color:#14532d}
+.row.bk.approved .chip.no{background:transparent;border-color:#14532d99;color:#14532d}
 .bar .wrap{gap:8px}.bar #back{flex:none;width:auto;min-width:92px;padding:0 14px;background:transparent;color:var(--ink)!important;border:1.5px solid var(--line)}
 .bar #back[hidden]{display:none}.bar #go{flex:none;min-width:128px;width:auto}
 .creds-warn{background:#fff4dc;border:1px solid #e8c862;color:#6b4a00;border-radius:14px;padding:12px 14px;font-weight:700;font-size:14px;line-height:1.4;margin-bottom:12px}
@@ -531,7 +531,8 @@ body:has(.hero--booking){background:var(--bg)}
 .chat-form{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}.chat-form textarea{resize:none;margin:0}.chat-form .btn{margin:0;width:auto;min-height:48px;padding:0 20px}
 .chat-img{display:block;max-width:100%;max-height:180px;border-radius:12px;cursor:zoom-in;margin-bottom:4px;object-fit:cover}.chat-img.big{max-height:none;cursor:zoom-out}
 .chat-preview{display:flex;align-items:center;gap:10px;margin:6px 0}.chat-preview img{height:56px;width:56px;border-radius:10px;object-fit:cover}
-.chat-form{grid-template-columns:1fr auto auto}.chat-photo{cursor:pointer;margin:0;align-self:end;min-height:48px;display:grid;place-items:center;padding:0 14px}
+.chat-form{grid-template-columns:auto 1fr}.chat-form textarea{grid-column:1/-1;width:100%;min-height:72px}.chat-form .btn{width:100%}.chat-photo{cursor:pointer;margin:0;align-self:end;min-height:48px;display:grid;place-items:center;padding:0 14px}
+.chat-preview[hidden],.chat-photo input,.chat-form input[type=file]{display:none!important}
 .cal-grid{gap:6px}.cal-h{font-size:12px;padding-bottom:2px}
 .cal-d{font-size:17px;border-width:2px;border-radius:14px}
 .cal-d i{min-width:18px;height:18px;font:800 11px/18px Manrope,system-ui,sans-serif;right:4px;bottom:4px}
