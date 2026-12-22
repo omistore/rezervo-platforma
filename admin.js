@@ -7,7 +7,7 @@
   const TK = "rez_admin" + (DEMO ? "_demo" : "");
   const token = () => sessionStorage.getItem(TK);
   const hero = sub => `<header class="hero"><div class="wrap"><h1>Admin <i>Rezervation</i></h1><p>${sub}</p></div></header>`;
-  let filter = "all", search = "", openChat = null;
+  let filter = "all", search = "", openChat = null, lastRent = null, rentErr = "";
   const fmtAt = iso => { try { const d = new Date(iso); return d.toLocaleDateString("sv").slice(5) + " " + d.toTimeString().slice(0, 5); } catch (e) { return ""; } };
 
   function login(msg) {
@@ -77,9 +77,16 @@
     try { list = await api("admin_list", { p_token: token() }); }
     catch (e) { sessionStorage.removeItem(TK); return login(e.message); }
     // Rent a Car ruhet në tabela të veçanta, por shfaqet në të njëjtën listë (me shenjën "Rent a Car").
+    rentErr = "";
     if (!DEMO) {
       try {
-        const rent = await api("rent_admin_list", { p_token: token() });
+        let rent;
+        try { rent = await api("rent_admin_list", { p_token: token() }); }
+        catch (e1) { await new Promise(r => setTimeout(r, 600)); rent = await api("rent_admin_list", { p_token: token() }); }
+        lastRent = rent;
+      } catch (e) { rentErr = e.message || "gabim"; }
+      try {
+        const rent = lastRent || [];
         list = list.concat(rent.map(b => { const bk = b.bookings || [], n = s => bk.filter(x => x.status === s).length;
           return { ...b, rent: true, services: (b.cars || []).map(c => c.name), total: bk.length, pending: n("pending"), done: n("approved"), cancelled: n("cancelled") }; }))
           .sort((a, z) => String(z.created || "").localeCompare(String(a.created || "")));
@@ -95,6 +102,7 @@
 
     app.innerHTML = hero(`${list.length} biznese · ${count("pending")} presin miratim · ${count("active")} aktive`) +
       `<main class="main"><div class="wrap">
+      ${rentErr ? `<section class="card" role="alert"><p class="err">Rent a Car nuk u ngarkua${lastRent ? " (po shfaqen të dhënat e fundit)" : ""}: ${esc(rentErr)}</p></section>` : ""}
       <section class="card" role="status"><h2>Njoftime</h2>${news.length ? news.map(x => `<p class="hint"><strong>${x[0]}</strong> ${x[1]}</p>`).join("") : `<p class="hint">Asgjë e re.</p>`}</section>
       <section class="card" id="msgs"><h2>Mesazhe${unreadMsgs ? ` <b class="count">${unreadMsgs}</b>` : ""}</h2>
         ${openChat ? `<div class="head"><b>${esc((convs.find(c => c.slug === openChat) || (list.find(b => b.slug === openChat)) || {}).name || openChat)}</b><button type="button" class="chip" id="chatclose">← Kthehu</button></div>
