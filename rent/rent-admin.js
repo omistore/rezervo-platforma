@@ -37,7 +37,7 @@
     let n = String(b.phone || "").replace(/\D/g, ""); if (n.startsWith("00")) n = n.slice(2); else if (n.startsWith("0")) n = "383" + n.slice(1); else if (n.length <= 9) n = "383" + n;
     const st = state(b), left = daysLeft(b);
     const text = st === "blocked" ? "llogaria juaj është ndalur. Na kontaktoni." : st === "expired" ? "abonimi juaj ka skaduar (13€ në muaj)." : st === "pending" ? "regjistrimi juaj u pranua dhe pret miratimin."
-      : left !== null && left <= 3 ? "abonimi juaj skadon pas " + left + " ditësh (13€ në muaj)." : "llogaria juaj është aktive. Klientët mund të rezervojnë makinat.";
+      : left !== null && left <= 3 ? "abonimi juaj skadon pas " + left + " ditësh (13€ në muaj)." : "llogaria juaj është aktive. Klientët mund të rezervojnë " + (b.kind === "stay" ? "akomodimet" : "makinat") + ".";
     return "https://wa.me/" + n + "?text=" + encodeURIComponent("Përshëndetje " + b.name + ", " + text);
   }
 
@@ -51,7 +51,7 @@
     return {
       total: bk.length, pending: pe.length, approved: ok.length, cancelled: bk.length - act.length,
       revenue: ok.reduce((s, x) => s + val(x), 0), potential: pe.reduce((s, x) => s + val(x), 0),
-      pickups: ok.filter(x => x.from === t).length, returns: ok.filter(x => x.to === t).length,
+      pickups: ok.filter(x => x.from === t).length, returns: ok.filter(x => (b.kind === "stay" ? addDays(x.to, 1) : x.to) === t).length,
       out: ok.filter(x => overlap(t, t, x.from, x.to)).length,
       util: car => util(car), avgUtil: fleet.length ? Math.round(fleet.reduce((s, c) => s + util(c), 0) / fleet.length) : 0,
       days: ok.reduce((s, x) => s + daysIn(x.from, x.to), 0), _end: end
@@ -125,11 +125,11 @@
           <span class="a-util" title="Përdorimi në 30 ditët e ardhshme"><i style="width:${u}%"></i><b>${u}%</b></span></div>`; }).join("");
         const next = (b.bookings || []).filter(x => x.status !== "cancelled" && x.to >= today()).sort((a, z) => a.from.localeCompare(z.from)).slice(0, 3)
           .map(x => `<small>${short(x.from)} → ${short(x.to)} · ${esc((b.cars.find(c => c.id === x.carId) || { name: "—" }).name)} · ${esc(x.client)} <em>${x.status === "pending" ? "në pritje" : "aprovuar"}</em></small>`).join("");
-        return `<section class="card ${BADGE[st]}"><div class="head"><h2>${esc(b.name)}</h2><em class="badge">${LABEL[st]}</em></div>
+        return `<section class="card ${BADGE[st]}"><div class="head"><h2>${esc(b.name)}</h2><em class="badge">${LABEL[st]}</em></div><p class="hint"><b>${b.kind === "stay" ? "Vila / apartamente" : "Rent a Car"}</b></p>
           <p class="hint">${esc(b.phone)} · ${esc(b.country || "XK")}<br>Abonimi deri: <strong>${esc(b.active_until || "pa afat (demo)")}</strong>${left !== null ? ` (${left < 0 ? "skaduar" : left + " ditë"})` : ""}</p>
-          ${b.reset_code ? `<p class="hint">🔑 Kodi për fjalëkalim të ri: <strong>${esc(b.reset_code)}</strong> · <a target="_blank" rel="noopener" href="${esc(resetLink(b))}">Dërgoje në WhatsApp</a></p>` : ""}<div class="a-mini"><div><b>${b.cars.length}</b><small>makina</small></div><div><b>${s.total}</b><small>rezervime</small></div><div><b>${s.pending}</b><small>në pritje</small></div><div><b>${eur(s.revenue)}</b><small>të ardhura</small></div></div>
-          <p class="hint">Aprovuar ${s.approved} · anuluar ${s.cancelled} · ditë qiraje ${s.days} · potenciale në pritje ${eur(s.potential)}<br>Sot: ${s.pickups} marrje · ${s.returns} kthime · ${s.out} jashtë</p>
-          <h3 class="a-h3">Flota</h3>${fleet || `<p class="hint">Asnjë makinë.</p>`}
+          ${b.reset_code ? `<p class="hint">🔑 Kodi për fjalëkalim të ri: <strong>${esc(b.reset_code)}</strong> · <a target="_blank" rel="noopener" href="${esc(resetLink(b))}">Dërgoje në WhatsApp</a></p>` : ""}<div class="a-mini"><div><b>${b.cars.length}</b><small>${b.kind === "stay" ? "akomodime" : "makina"}</small></div><div><b>${s.total}</b><small>rezervime</small></div><div><b>${s.pending}</b><small>në pritje</small></div><div><b>${eur(s.revenue)}</b><small>të ardhura</small></div></div>
+          <p class="hint">Aprovuar ${s.approved} · anuluar ${s.cancelled} · ${b.kind === "stay" ? "net të rezervuara" : "ditë qiraje"} ${s.days} · potenciale në pritje ${eur(s.potential)}<br>Sot: ${s.pickups} ${b.kind === "stay" ? "mbërritje" : "marrje"} · ${s.returns} ${b.kind === "stay" ? "largime" : "kthime"} · ${s.out} ${b.kind === "stay" ? "të vendosur" : "jashtë"}</p>
+          <h3 class="a-h3">${b.kind === "stay" ? "Akomodimet" : "Flota"}</h3>${fleet || `<p class="hint">${b.kind === "stay" ? "Asnjë akomodim." : "Asnjë makinë."}</p>`}
           ${next ? `<h3 class="a-h3">Rezervimet e ardhshme</h3><p class="hint a-next">${next}</p>` : ""}
           <div class="acts">${st === "pending" ? `<button type="button" class="chip ok" data-act="approve" data-s="${esc(b.slug)}" title="Miraton kompaninë; klientët mund të rezervojnë">Mirato</button>` : ""}
           ${b.blocked ? `<button type="button" class="chip ok" data-act="unblock" data-s="${esc(b.slug)}" title="Hap sërish rezervimet">Zhblloko</button>` : `<button type="button" class="chip no" data-act="block" data-s="${esc(b.slug)}" title="Ndalon rezervimet për këtë kompani">Ndalo</button>`}
