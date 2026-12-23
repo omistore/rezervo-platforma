@@ -418,7 +418,9 @@
       const NAVI = { today: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>', bk: '<path d="M4 13 6.5 5h11L20 13v6H4zM4 13h5l1 2.5h4l1-2.5h5"/>',
         cal: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8 3v4M16 3v4"/>', more: '<path d="M4 7h16M4 12h16M4 17h16"/>', cars: '<path d="M5 17H3v-5l2-5.5h11l3 5.5 2 1v4h-2M9 17h6M4 12h15"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
         hrs: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', blk: '<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>', pay: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10.5h18M7 15h4"/>', chat: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>', link: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1-4 4-5.5 7.5-5.5s6.5 1.5 7.5 5.500"/>' };
-      const navIco = k => `<i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${NAVI[k]}</svg></i>`;
+      // Për vila dhe apartamente, ikona e makinës zëvendësohet me një yll.
+      NAVI.star = '<path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z"/>';
+      const navIco = k => `<i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${NAVI[k === "cars" && stay() ? "star" : k]}</svg></i>`;
       const PAGES = [["today", "Sot"], ["bk", "Rezervimet"], ["cal", "Kalendari"], ["more", "Më shumë"]];
       const MORE = [["cars", "Makinat", "Çmimet, fotot dhe të dhënat"], ["hrs", "Orari", "Marrja, kthimi, pushimet dhe adresa"], ["blk", "Blloko datat", "Servis ose ditë kur makina nuk jepet"], ["link", "Profili", "Emri, fotoja, dizajni dhe linku"], ["pay", "Abonimi", "Pagesa dhe data e skadimit"], ["chat", "Ndihmë", "Na shkruaj për çdo problem"]];
       const isSub = MORE.some(([id]) => id === page);
