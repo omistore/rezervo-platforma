@@ -116,7 +116,7 @@
     const lim = (v, size) => size >= 1 ? Math.min(0, Math.max(1 - size, v)) : Math.min(1 - size, Math.max(0, v));
     const paint = () => { x = lim(x, w); y = lim(y, w * k); im.style.cssText = frameCss([x * 1000, y * 1000, w * 1000]); zoom.value = Math.log(w / wFit) / Math.log(wMax / wFit) * 100; };
     const scale = (nw, cx = .5, cy = .5) => { nw = Math.min(wMax, Math.max(wFit, nw)); const r = nw / w; x = cx - (cx - x) * r; y = cy - (cy - y) * r; w = nw; paint(); };
-    const center = nw => { w = nw; x = (1 - w) / 2; y = (1 - w * k) / 2; paint(); };
+    const center = nw => { w = nw; x = (1 - w) / 2; y = (1 - w * k) * (w * k > 1 ? .75 : .5); paint(); };
     const init = () => { k = im.naturalHeight / im.naturalWidth * FR; wFit = Math.min(1, 1 / k); wFill = Math.max(1, 1 / k); wMax = wFill * 4;
       const f = frameOf(photo); if (f) { x = f[0] / 1000; y = f[1] / 1000; w = Math.min(wMax, Math.max(wFit, f[2] / 1000)); paint(); } else center(wFill); };
     if (im.complete && im.naturalWidth) init(); else im.onload = init;
