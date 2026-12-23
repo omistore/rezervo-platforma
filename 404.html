@@ -247,7 +247,7 @@ input[type=checkbox]{accent-color:var(--green)}
 /* ===== Faqja e klientit: stili me gjethe ===== */
 body:has(.hero--booking){background:var(--bg)}
 .hero.hero--booking{position:relative;overflow:visible;min-height:0;padding:14px 0 46px;background:var(--bg);color:var(--ink)}
-.hero--booking .wrap{position:relative;z-index:2}
+.hero--booking .wrap{position:relative;z-index:4}
 .hero--booking .decor{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
 .decor .blob{fill:var(--green);opacity:.08}.decor .wave1{fill:var(--green);opacity:.28}.decor .wave2{fill:var(--deep);opacity:.75}
 .hero--booking .plant{position:absolute;left:0;bottom:22px;width:clamp(70px,19vw,130px);color:var(--green);fill:currentColor}
@@ -551,15 +551,124 @@ body:has(.hero--booking){background:var(--bg)}
 .identity-copy{min-width:0;flex:1}.identity-name{width:100%;font:500 22px Fraunces,serif;color:var(--ink);margin:4px 0 8px;padding:10px 12px}
 .identity-copy #savename{min-height:42px;margin:0;font-size:14px}
 #caldet h3{font:500 20px Fraunces,serif;color:var(--green);margin:14px 0 8px}
+/* ===== Paneli i biznesit: menyja poshtë, koka e ulët ===== */
+.panelx{padding-bottom:calc(110px + env(safe-area-inset-bottom))!important;margin-top:0!important;padding-top:14px!important}
+.hero.hero--page:has(+.panelx){padding:12px 0!important;background:var(--card);border-bottom:1px solid var(--line)}
+.hero--page:has(+.panelx) .decor,.hero--page:has(+.panelx) .plant,.hero--page:has(+.panelx) .brand{display:none}
+.hero--page:has(+.panelx) .wrap{max-width:640px;display:grid;grid-template-columns:auto 1fr 42px;column-gap:12px;align-items:center;text-align:left}
+.hero--page:has(+.panelx) .avatar{grid-column:1;grid-row:1/3;width:46px;height:46px;margin:0;font-size:21px;border-width:2px}
+.hero--page:has(+.panelx) h1{grid-column:2;grid-row:1;padding:0;font-size:20px;line-height:1.2}
+.hero--page:has(+.panelx) p{grid-column:2;grid-row:2;padding:0;margin:0;font-size:13px}
+.hero--page:has(+.panelx) .top{position:relative;inset:auto;top:auto!important;grid-column:3;grid-row:1/3;margin:0}
+.pnav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:640px;margin:0 auto;padding:6px 8px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px #1f2a2412}
+.pnav button{position:relative;display:grid;justify-items:center;gap:2px;min-height:58px;padding:4px 0;border:0;background:none;color:var(--mute);font-size:12px;font-weight:700}
+.pnav i{display:grid;place-items:center;width:54px;height:30px;border-radius:99px}
+.pnav svg{width:22px;height:22px}
+.pnav button[aria-pressed=true]{color:var(--green)}.pnav button[aria-pressed=true] i{background:var(--soft)}
+.pnav .count{position:absolute;top:0;left:calc(50% + 8px)}
+.panelx .count{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:#c22a1f;color:#fff;font:700 12px/20px Manrope,system-ui,sans-serif;text-align:center;vertical-align:middle}
+.panelx .count.quiet{background:var(--soft);color:var(--ink)}
+@media(min-width:700px){.pnav{bottom:14px;border:1px solid var(--line);border-radius:20px;padding-bottom:6px}}
+.pback{display:block;min-height:44px;margin:0 0 4px;padding:0 10px 0 2px;border:0;background:none;color:var(--green);font-size:15px;font-weight:700}
+.pback[hidden]{display:none}
+.panelx:not([data-at=seca]) #notifs:not(:has(.count)){display:none}
+.mrow{display:flex;align-items:center;gap:14px;width:100%;min-height:66px;padding:8px 2px;border:0;border-top:1px solid var(--line);background:none;text-align:left}
+.pmore h2+.mrow{border-top:0}
+.mrow i{display:grid;color:var(--green)}.mrow svg{width:24px;height:24px}
+.mrow>span{flex:1}.mrow span b{display:block;font-size:16px}.mrow small{display:block;color:var(--mute);font-size:13px;line-height:1.35}
+.mrow em{font-style:normal;font-size:24px;line-height:1;color:var(--mute)}
+.pfilter{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;margin:6px 0 14px;border-radius:15px;background:var(--soft)}
+.pfilter button{min-height:44px;padding:0 4px;border:0;border-radius:12px;background:none;font-size:13px;font-weight:700}
+.pfilter button[aria-pressed=true]{background:var(--card);box-shadow:0 2px 8px #1f2a2418}
+.panelx .acts{display:grid;grid-template-columns:1fr 1fr 44px;gap:8px}
+.panelx .acts .chip{display:grid;place-items:center;min-height:44px;padding:6px 10px;border-radius:13px;font-size:14px;font-weight:700;text-align:center;background:none;border-color:var(--line)}
+.panelx .acts .chip.wa{grid-column:1/-1;background:none;border-color:var(--line);color:var(--ink)}
+.panelx .acts .chip.wa.main-act{min-height:48px;background:var(--green);border-color:var(--green);color:var(--cream);font-size:15px}
+.panelx .acts .chip.ok{color:var(--ink)}
+.panelx .acts .chip.no,.panelx .chip.no{color:#a0342a}
+.panelx .approved .acts .chip.no{grid-column:1/3}
+.panelx .cancelled .acts .chip.ok:first-child{grid-column:1/3}
+.more-acts{position:relative;grid-column:3}
+.more-acts summary{display:grid;place-items:center;height:44px;border:1px solid var(--line);border-radius:13px;font-size:20px;font-weight:700;cursor:pointer;list-style:none}
+.more-acts summary::-webkit-details-marker,.svc>summary::-webkit-details-marker{display:none}
+.more-acts .chip{position:absolute;right:0;top:50px;z-index:4;min-width:130px;background:var(--card)!important;box-shadow:0 10px 26px #1f2a2433}
+.notif-box{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.svc{margin-bottom:10px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
+.svc>summary{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 14px;cursor:pointer;list-style:none}
+.svc>summary>span{flex:1}.svc>summary small{display:block;color:var(--mute);font-size:13px}
+.svc>summary strong{font-size:17px;color:var(--green)}
+.svc>summary::after{content:"▾";color:var(--mute)}.svc[open]>summary::after{content:"▴"}
+.svc>summary>.ico{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:var(--soft);color:var(--green)}
+.svc>summary .ico svg{width:23px;height:23px}
+.panelx .svc .service-edit{margin:0;border:0;box-shadow:none;background:none;padding:4px 12px 14px}
+.svc-new>summary b{flex:1;color:var(--green)}.svc-body{padding:4px 12px 8px}
+.panelx .cal-d{align-content:center;gap:2px;aspect-ratio:auto;min-height:52px}
+.panelx .cal-d i{position:static;min-width:18px;height:16px;line-height:16px}
+.panelx .themes+.btn{margin-top:12px}
+body:has(.panelx) #toast{bottom:calc(92px + env(safe-area-inset-bottom))!important}
+:root[data-theme="midnight"] .panelx .acts .chip.wa.main-act{color:#1b1d22}
+:root[data-theme="midnight"] .panelx .acts .chip.no,:root[data-theme="midnight"] .panelx .chip.no{color:#f0a097}
+/* ===== Ballina e re ===== */
+.nhome{line-height:1.55;overflow-x:clip}.nhome [hidden]{display:none!important}.nhome p{margin:0}
+.hwrap{max-width:1120px;margin:0 auto;padding-left:20px;padding-right:20px}
+.htop{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:clamp(8px,1.6vw,20px);padding-bottom:clamp(8px,1.6vw,20px)}
+.hlogo{display:flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none;font:500 20px Fraunces,Georgia,serif}
+.hlogo i{display:grid;place-items:center;flex:none;width:34px;height:34px;border:2px solid var(--ink);border-radius:50%;font-style:normal;font-size:17px}.hlogo em{color:#8a5f2c}
+.hright{display:flex;align-items:center;gap:6px}
+.hright .lang-toggle{width:auto;min-width:52px;height:44px;border:0;background:none;color:var(--ink)}.hlang{font-size:14px;font-weight:700;white-space:nowrap}
+.hlogin{display:grid;place-items:center;min-height:44px;padding:0 18px;border-radius:99px;background:var(--sand);color:var(--deep);font-size:14px;font-weight:700;text-decoration:none;white-space:nowrap}
+.hhero{display:grid;gap:40px;padding-top:clamp(4px,2vw,30px);padding-bottom:64px}
+.hcopy{display:flex;flex-direction:column;gap:18px}
+.hq{font-size:15px;font-weight:700;margin-bottom:9px!important}
+.hkinds{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:480px}
+.hkinds button{display:flex;flex-direction:column;gap:5px;padding:14px;border:2px solid var(--line);border-radius:18px;background:var(--card);text-align:left}
+.hkinds svg{width:25px;height:25px}.hkinds b{font-size:17px;line-height:1.2}.hkinds small{font-size:13px;line-height:1.35}
+.hkinds button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:var(--cream)}
+.hcopy h1{font-size:clamp(36px,5vw,58px);line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+.hlead{max-width:480px;font-size:18px;color:#4a564f}
+.hcta{display:flex;flex-wrap:wrap;gap:12px;margin-top:4px}
+.hbtn{display:grid;place-items:center;flex:1 1 200px;max-width:350px;min-height:54px;padding:8px 20px;border-radius:14px;background:var(--green);color:var(--cream);font-weight:700;text-align:center;text-decoration:none}
+.hbtn.alt{background:none;border:1px solid #b99a63;color:var(--green)}.hbtn.sand{display:inline-grid;min-width:230px;background:var(--sand);color:var(--deep)}
+.hprice{font-size:15px;color:#4a564f}.hprice b{color:var(--ink)}
+.hstage{display:flex;justify-content:center;padding:28px 16px;border-radius:28px;background:#dfe4da}
+.hstage-in{width:100%;max-width:312px}
+.hthemes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.ht{padding:6px 4px 8px;border:2px solid #d9d3c4;border-radius:14px;background:var(--card);font-size:13px;font-weight:700}.ht i{display:block;height:26px;margin-bottom:5px;border-radius:9px}.ht[aria-pressed=true]{border-color:var(--green)}
+.hphone{padding:3px;border-radius:54px;background:linear-gradient(135deg,#d8d3c9,#8f8a81 30%,#c9c4ba 55%,#7d786f);box-shadow:0 24px 48px #1f2a243d}
+.hphone>div{padding:7px;border-radius:51px;background:#0c0e0d}
+.hscreen{position:relative;overflow:hidden;border-radius:44px}.hscreen u{position:absolute;z-index:1;top:12px;left:50%;width:76px;height:23px;margin-left:-38px;border-radius:12px;background:#0c0e0d}
+#hscreen{display:flex;flex-direction:column;gap:11px;min-height:640px;padding:52px 15px 22px;background:var(--p-bg);color:var(--p-ink)}
+#hscreen p{font-size:13px;font-weight:700}
+.hp-top{display:flex;align-items:center;gap:10px}.hp-top i{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:50%;background:var(--p-main);color:var(--p-on);font:500 17px var(--p-font)}
+.hp-top b{display:block;font:500 19px/1.2 var(--p-font)}.hp-top small,.hp-row small{display:block;font-size:13px;color:var(--p-mute)}
+.hp-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:56px;padding:7px 12px;border:1.5px solid var(--p-line);border-radius:14px;background:var(--p-card);color:var(--p-ink);text-align:left;font-size:14px;line-height:1.35}
+.hp-row strong{color:var(--p-price);white-space:nowrap}.hp-row[aria-pressed=true]{border-color:var(--p-main);background:var(--p-soft)}
+.hp-days,.hp-hours{display:grid;gap:7px;grid-template-columns:repeat(4,minmax(0,1fr))}.hp-hours{grid-template-columns:repeat(3,minmax(0,1fr))}
+.hp-c{min-height:44px;padding:3px 0;border:1px solid var(--p-line);border-radius:12px;background:var(--p-card);color:var(--p-ink);font-size:14px;font-weight:700;line-height:1.2}
+.hp-c small{display:block;font-size:12px;font-weight:500}.hp-c b{font-size:16px}
+.hp-c[aria-pressed=true]{background:var(--p-main);border-color:var(--p-main);color:var(--p-on)}.hp-c:disabled{background:none;color:var(--p-off);text-decoration:line-through;cursor:not-allowed}
+.hp-go{margin-top:auto;min-height:50px;border:0;border-radius:15px;background:var(--p-main);color:var(--p-on);font-size:15px;font-weight:700}
+.hnote{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:74px;margin-top:16px;padding:12px 16px;border-radius:16px;background:var(--card);box-shadow:0 8px 24px #1f2a241f}
+.hnote b{display:block;font-size:14px}.hnote small{display:block;font-size:13px;line-height:1.35}.hnote button{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--green);color:var(--cream);font-size:14px;font-weight:700}
+.nhome h2{font-size:30px;line-height:1.2;color:var(--green)}
+.hband{padding:56px 0;background:var(--card)}.hcols{display:grid;gap:44px}
+.hsteps{display:grid;gap:20px;margin:20px 0 0;padding:0;list-style:none}.hsteps li{display:flex;gap:16px}.hsteps i{flex:none;width:22px;font:500 26px/1.1 Fraunces,Georgia,serif;color:#8a5f2c}.hsteps small{display:block;font-size:16px;color:#4a564f}
+.hfaq{display:grid;gap:20px;padding-top:56px;padding-bottom:56px}
+.hfaq details{padding:14px 0;border-top:1px solid #d9cdb6}.hfaq details:last-child{border-bottom:1px solid #d9cdb6}.hfaq summary{min-height:30px;font-weight:700;cursor:pointer}.hfaq details p{margin-top:5px;color:#4a564f}
+.hend{padding:56px 20px;background:var(--green);color:var(--cream);text-align:center}.hend h2{font-size:clamp(31px,4vw,44px);color:#efd9b4;text-wrap:balance}.hend p{margin:12px 0 24px;font-size:17px}
+.hdemo{display:block;width:max-content;min-height:44px;margin:12px auto 0;padding:9px;color:var(--cream)}
+.hfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 24px;padding-top:18px;padding-bottom:24px;font-size:14px}.hfoot nav{display:flex;flex-wrap:wrap;gap:0 20px}.hfoot a{display:flex;align-items:center;min-height:44px;color:var(--green)}
+.hfoot .hkey{justify-content:center;width:48px;height:48px;margin:6px calc(50% - 24px) 0;border:1px solid #d9cdb6;border-radius:50%;background:var(--card)}.hkey svg{width:21px;height:21px}
+@media(min-width:820px){.hhero{grid-template-columns:1fr 1fr;gap:60px}.hcopy{padding-top:24px}.hcols{grid-template-columns:1fr 1fr;gap:72px}.hfaq{grid-template-columns:1fr 2fr;gap:72px}}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <noscript><h1>Rezervation – Rezervime online</h1><p>Linku yt i rezervimeve për bio në Instagram. Klientët rezervojnë online, pa telefonata. Për saloni, berberë, studio thonjsh dhe biznese në Kosovë dhe Shqipëri. 10 ditë falas, pastaj 13€ në muaj.</p><p><a href="/rezervime-online-saloni/">Rezervime për saloni</a> · <a href="/rezervime-online-berber/">për berber</a> · <a href="/rezervime-online-thonj/">për thonj</a> · <a href="/rezervime-online-rent-a-car/">për rent a car</a></p><p>Kjo faqe kërkon JavaScript.</p></noscript>
-<script src="/base.js"></script>
-<script src="config.js"></script>
-<script src="i18n.js"></script>
-<script src="data.js"></script>
-<script src="app.js"></script>
+<script src="/base.js?v=20261223a"></script>
+<script src="config.js?v=20261223a"></script>
+<script src="i18n.js?v=20261223a"></script>
+<script src="data.js?v=20261223a"></script>
+<script src="app.js?v=20261223a"></script>
 </body>
 </html>
