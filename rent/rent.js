@@ -52,7 +52,8 @@
   // Foto: zvogëlohen në shfletues (maks. 900px, JPEG) që të zënë pak vend.
   const shrink = file => new Promise((res, rej) => { const url = URL.createObjectURL(file), im = new Image();
     im.onload = () => { const k = Math.min(1, 800 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
-      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.6)); };
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      for (const q of [0.6, 0.48, 0.36, 0.25]) { const u = c.toDataURL("image/jpeg", q); if (u.length <= 108000) return res(u); } rej(new Error("foto")); };
     im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("foto")); }; im.src = url; });
   // Silueta e makinës (pa emoji): sedan, hatchback ose SUV, në stil të errët.
   const BODY = {
@@ -65,26 +66,75 @@
       <rect width="200" height="100" fill="url(#${id}b)"/><ellipse cx="100" cy="76" rx="88" ry="7" fill="#000" opacity=".45"/>
       <g transform="translate(0 10)"><path d="${b[0]}" fill="url(#${id}c)"/><path d="${b[1]}" fill="#0f1114" opacity=".85"/><rect x="6" y="54" width="188" height="2" fill="#000" opacity=".35"/>
       <circle cx="50" cy="58" r="14" fill="#0b0c0e"/><circle cx="50" cy="58" r="7" fill="#7b818c"/><circle cx="150" cy="58" r="14" fill="#0b0c0e"/><circle cx="150" cy="58" r="7" fill="#7b818c"/></g></svg>`; };
-  const carIco = c => `<i class="ico" style="font-style:normal;font-size:26px;overflow:hidden;width:80px;height:50px;flex:0 0 80px;border-radius:10px;display:grid;place-items:center">${c.photos && c.photos[0] ? `<img src="${esc(c.photos[0])}" alt="" style="width:100%;height:100%;object-fit:contain;background:#14161a">` : carArt(c)}</i>`;
+  // Korniza 3:2. Vendosja ruhet në fund të fotos si #f=x,y,gjerësia (në të mijtat e kornizës); fotoja origjinale nuk pritet.
+  const FR = 1.5, frameOf = p => { const m = /#f=(-?\d{1,5}),(-?\d{1,5}),(\d{1,5})$/.exec(p || ""); return m ? m.slice(1).map(Number) : null; };
+  const srcOf = p => String(p || "").split("#")[0];
+  const frameCss = f => f ? `position:absolute;left:${f[0] / 10}%;top:${f[1] / 10}%;width:${f[2] / 10}%;height:auto;max-width:none` : "";
+  const framed = (p, alt = "", attrs = "") => `<span class="fr" ${attrs}><img src="${esc(srcOf(p))}" alt="${esc(alt)}" draggable="false" style="${frameCss(frameOf(p))}"></span>`;
+  const nPhotos = c => Math.max(+c.nphotos || 0, (c.photos || []).length);
+  const carIco = c => `<i class="ico car-ico">${c.photos && c.photos[0] ? framed(c.photos[0]) + (nPhotos(c) > 1 ? `<em>${nPhotos(c)}</em>` : "") : carArt(c)}</i>`;
   // Shikuesi i fotove: hapet me klik, rrëshqitet, mbyllet me ×, Esc ose klik në sfond.
-  function openViewer(photos, start) {
-    const ov = document.createElement("div"); ov.className = "rent-viewer"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true");
-    ov.innerHTML = `<button type="button" class="rv-x" aria-label="${T("Mbyll")}">×</button><div class="rv-count"></div><button type="button" class="rv-nav rv-prev" aria-label="${T("Hapi paraprak")}">‹</button><button type="button" class="rv-nav rv-next" aria-label="${T("Hapi tjetër")}">›</button><div class="rv-strip">${photos.map(p => `<div class="rv-slide"><img src="${esc(p)}" alt=""></div>`).join("")}</div>`;
+  // more: ngarkon fotot e tjera pasi hapet e para.
+  function openViewer(photos, start, more) {
+    const before = document.activeElement, ov = document.createElement("div"); ov.className = "rent-viewer"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", T("Foto"));
+    ov.innerHTML = `<button type="button" class="rv-x" aria-label="${T("Mbyll")}">×</button><div class="rv-count"></div><button type="button" class="rv-nav rv-prev" aria-label="${T("Hapi paraprak")}">‹</button><button type="button" class="rv-nav rv-next" aria-label="${T("Hapi tjetër")}">›</button><div class="rv-strip"></div>`;
     document.body.appendChild(ov); document.body.style.overflow = "hidden";
     const strip = ov.querySelector(".rv-strip"), count = ov.querySelector(".rv-count");
-    const idx = () => Math.round(strip.scrollLeft / strip.clientWidth);
-    const upd = () => { count.textContent = (idx() + 1) + " / " + photos.length; ov.querySelector(".rv-prev").hidden = idx() === 0; ov.querySelector(".rv-next").hidden = idx() >= photos.length - 1; };
+    const slide = p => `<div class="rv-slide"><img src="${esc(srcOf(p))}" alt="" draggable="false"></div>`;
+    strip.innerHTML = photos.map(slide).join("");
+    const idx = () => Math.round(strip.scrollLeft / (strip.clientWidth || 1));
+    const upd = () => { count.textContent = photos.length > 1 ? (idx() + 1) + " / " + photos.length : ""; ov.querySelector(".rv-prev").hidden = idx() === 0; ov.querySelector(".rv-next").hidden = idx() >= photos.length - 1; };
     const go = i => strip.scrollTo({ left: Math.max(0, Math.min(i, photos.length - 1)) * strip.clientWidth, behavior: "smooth" });
-    const close = () => { ov.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", key); };
+    const close = () => { ov.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", key); if (before && before.isConnected) before.focus({ preventScroll: true }); };
     const key = e => { if (e.key === "Escape") close(); else if (e.key === "ArrowRight") go(idx() + 1); else if (e.key === "ArrowLeft") go(idx() - 1); };
     document.addEventListener("keydown", key);
     ov.querySelector(".rv-x").onclick = close;
     ov.querySelector(".rv-prev").onclick = () => go(idx() - 1);
     ov.querySelector(".rv-next").onclick = () => go(idx() + 1);
-    ov.addEventListener("click", e => { if (e.target.classList.contains("rv-slide")) close(); });
+    // Në kompjuter fotoja tërhiqet me maus; në telefon rrëshqitja është e vetë shfletuesit.
+    let x0 = null, moved = 0;
+    strip.addEventListener("pointerdown", e => { moved = 0; if (e.pointerType === "mouse" && e.button === 0) x0 = e.clientX; });
+    ov.addEventListener("pointermove", e => { if (x0 !== null) moved = e.clientX - x0; });
+    ov.addEventListener("pointerup", () => { if (x0 !== null && Math.abs(moved) > 40) go(idx() + (moved < 0 ? 1 : -1)); x0 = null; });
+    ov.addEventListener("click", e => { if (e.target.classList.contains("rv-slide") && Math.abs(moved) < 10) close(); });
     strip.addEventListener("scroll", upd);
-    strip.scrollLeft = start * strip.clientWidth; upd();
+    strip.scrollLeft = start * strip.clientWidth; upd(); ov.querySelector(".rv-x").focus({ preventScroll: true });
+    if (more) more().then(all => { if (!ov.isConnected || !all || all.length <= photos.length) return; strip.insertAdjacentHTML("beforeend", all.slice(photos.length).map(slide).join("")); photos = all; upd(); }).catch(() => {});
   }
+  // Vendosja e fotos në kornizë: tërhiqe, zmadhoje me dy gishta, rrotë ose rrëshqitës. Kthen foton me vendosjen ose null.
+  const openFramer = photo => new Promise(resolve => {
+    const ov = document.createElement("div"); ov.className = "framer"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", T("Rregullo foton"));
+    ov.innerHTML = `<div class="framer-in"><h3>${T("Rregullo foton")}</h3><p>${T("Tërhiqe foton brenda kornizës. Kështu e sheh klienti.")}</p>
+      <div class="fr framer-box" tabindex="0"><img src="${esc(srcOf(photo))}" alt="" draggable="false"></div>
+      <label class="framer-zoom"><span>−</span><input type="range" min="0" max="100" step="0.5" aria-label="${T("Zmadho")}"><span>+</span></label>
+      <div class="two"><button type="button" class="chip" data-fit>${T("Shfaqe të gjithën")}</button><button type="button" class="chip" data-fill>${T("Mbushe kornizën")}</button></div>
+      <div class="two"><button type="button" class="btn alt" data-x>${T("Anulo")}</button><button type="button" class="btn" data-ok>${T("Ruaj")}</button></div></div>`;
+    document.body.appendChild(ov); document.body.style.overflow = "hidden";
+    const $$ = q => ov.querySelector(q), box = $$(".framer-box"), im = $$("img"), zoom = $$("input");
+    // w = gjerësia, h = lartësia (si pjesë e kornizës), x,y = këndi lart majtas.
+    let k = 1, wFit = 1, wFill = 1, wMax = 4, x = 0, y = 0, w = 1; const pts = new Map(); let last = null;
+    const lim = (v, size) => size >= 1 ? Math.min(0, Math.max(1 - size, v)) : Math.min(1 - size, Math.max(0, v));
+    const paint = () => { x = lim(x, w); y = lim(y, w * k); im.style.cssText = frameCss([x * 1000, y * 1000, w * 1000]); zoom.value = Math.log(w / wFit) / Math.log(wMax / wFit) * 100; };
+    const scale = (nw, cx = .5, cy = .5) => { nw = Math.min(wMax, Math.max(wFit, nw)); const r = nw / w; x = cx - (cx - x) * r; y = cy - (cy - y) * r; w = nw; paint(); };
+    const center = nw => { w = nw; x = (1 - w) / 2; y = (1 - w * k) / 2; paint(); };
+    const init = () => { k = im.naturalHeight / im.naturalWidth * FR; wFit = Math.min(1, 1 / k); wFill = Math.max(1, 1 / k); wMax = wFill * 4;
+      const f = frameOf(photo); if (f) { x = f[0] / 1000; y = f[1] / 1000; w = Math.min(wMax, Math.max(wFit, f[2] / 1000)); paint(); } else center(wFill); };
+    if (im.complete && im.naturalWidth) init(); else im.onload = init;
+    const at = () => { const a = [...pts.values()], r = box.getBoundingClientRect(), cx = a.reduce((t, p) => t + p[0], 0) / a.length, cy = a.reduce((t, p) => t + p[1], 0) / a.length;
+      return { n: a.length, cx: (cx - r.left) / r.width, cy: (cy - r.top) / r.height, d: a.length > 1 ? Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) : 0 }; };
+    box.onpointerdown = e => { e.preventDefault(); try { box.setPointerCapture(e.pointerId); } catch (x) {} pts.set(e.pointerId, [e.clientX, e.clientY]); last = at(); };
+    box.onpointermove = e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]); const n = at(); if (last && last.n === n.n) { x += n.cx - last.cx; y += n.cy - last.cy; if (n.d && last.d) scale(w * n.d / last.d, n.cx, n.cy); else paint(); } last = n; };
+    box.onpointerup = box.onpointercancel = e => { pts.delete(e.pointerId); last = pts.size ? at() : null; };
+    box.addEventListener("wheel", e => { e.preventDefault(); const r = box.getBoundingClientRect(); scale(w * Math.exp(-e.deltaY / 500), (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); }, { passive: false });
+    zoom.oninput = () => scale(wFit * Math.pow(wMax / wFit, zoom.value / 100));
+    box.onkeydown = e => { const d = { ArrowLeft: [-.02, 0], ArrowRight: [.02, 0], ArrowUp: [0, -.02], ArrowDown: [0, .02] }[e.key]; if (d) { e.preventDefault(); x += d[0]; y += d[1]; paint(); } };
+    const end = v => { ov.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", key); resolve(v); };
+    const key = e => { if (e.key === "Escape") end(null); };
+    document.addEventListener("keydown", key);
+    $$("[data-fit]").onclick = () => center(wFit); $$("[data-fill]").onclick = () => center(wFill);
+    $$("[data-x]").onclick = () => end(null);
+    $$("[data-ok]").onclick = () => end(srcOf(photo) + "#f=" + [x, y, w].map(v => Math.round(v * 1000)).join(","));
+  });
   // Disponueshmëria: makina është e zënë nëse një rezervim aktiv ose bllokim përputhet me ditët.
   const overlaps = (a1, a2, b1, b2) => a1 <= b2 && a2 >= b1;
   const taken = (db, carId, from, to, ignoreId) =>
@@ -109,8 +159,9 @@
     const cars = db.cars.filter(c => c.active);
     let carId = null, from = todayS(), to = addDays(todayS(), 2), done = null;
     const car = () => cars.find(c => c.id === carId);
-    const ensureGal = async id => { const c = cars.find(x => x.id === id); if (!c || c.full || !(c.nphotos > 1)) return; c.full = true;
-      try { c.photos = await api("rent_car_photos", { p_slug: slug, p_car: id }); if (carId === id) draw(); } catch (e) { c.full = false; } };
+    const allPhotos = async c => { if (!c.full && c.nphotos > 1) { const all = await api("rent_car_photos", { p_slug: slug, p_car: c.id }); if (Array.isArray(all) && all.length) { c.photos = all; c.full = true; } } return c.photos; };
+    const ensureGal = async id => { const c = cars.find(x => x.id === id); if (!c || c.full || !(c.nphotos > 1)) return;
+      try { await allPhotos(c); if (carId === id) draw(); } catch (e) {} };
 
     app.innerHTML = hero(esc(db.name), T("Rezervo makinën në 3 hapa")) + `<main class="main booking"><div class="wrap">
       ${igUser(biz.instagram) ? `<a class="addr ig" target="_blank" rel="noopener" href="https://www.instagram.com/${esc(igUser(biz.instagram))}/" title="${T("Hap profilin e biznesit në Instagram")}">📷 @${esc(igUser(biz.instagram))} · ${T("Shiko në Instagram")}</a>` : ""}
@@ -135,11 +186,11 @@
     const ok = () => carId && from && to && from <= to && from >= todayS() && !closedHit(from, to) && !taken(db, carId, from, to);
     function draw() {
       $("cars").innerHTML = cars.map(c => carRow(c, c.id === carId)).join("") || `<p class="hint">${T("Nuk ka makina të lira për momentin.")}</p>`;
-      document.querySelectorAll("[data-car] .ico img").forEach(im => { im.style.cursor = "zoom-in"; im.onclick = e => { e.stopPropagation(); const c = cars.find(x => x.id === im.closest("[data-car]").dataset.car); openViewer(c.photos, 0); }; });
+      document.querySelectorAll("[data-car] .car-ico .fr").forEach(fr => { fr.title = T("Prek foton për ta zmadhuar"); fr.onclick = e => { e.stopPropagation(); const c = cars.find(x => x.id === fr.closest("[data-car]").dataset.car); openViewer(c.photos, 0, () => allPhotos(c)); }; });
       document.querySelectorAll("[data-car]").forEach(el => el.onclick = () => { carId = el.dataset.car; $("c2").classList.remove("off"); $("c3").classList.remove("off"); draw(); ensureGal(carId); });
       const gc = car();
-      $("gal").innerHTML = gc && !(gc.photos && gc.photos.length) ? `<div class="rent-gal rent-art">${carArt(gc)}</div>` : gc && gc.photos && gc.photos.length ? `<div class="rent-gal">${gc.photos.map((p, i) => `<img src="${esc(p)}" alt="${esc(gc.name)}" data-i="${i}" loading="lazy">`).join("")}</div><p class="hint center">${gc.photos.length > 0 ? "← " + T("Prek foton për ta zmadhuar") + " (" + gc.photos.length + ")" : ""}</p>` : "";
-      $("gal").querySelectorAll("img").forEach(im => im.onclick = () => openViewer(gc.photos, +im.dataset.i));
+      $("gal").innerHTML = gc && !(gc.photos && gc.photos.length) ? `<div class="rent-gal rent-art">${carArt(gc)}</div>` : gc && gc.photos && gc.photos.length ? `<div class="rent-gal">${gc.photos.map((p, i) => framed(p, gc.name, `data-i="${i}"`)).join("")}</div><p class="hint center">${T("Prek foton për ta zmadhuar")}${gc.photos.length > 1 ? " · " + gc.photos.length + " " + T("foto") : ""}</p>` : "";
+      $("gal").querySelectorAll(".fr").forEach(fr => fr.onclick = () => openViewer(gc.photos, +fr.dataset.i, () => allPhotos(gc)));
       const c = car(), n = from && to && from <= to ? daysBetween(from, to) : 0;
       $("busy").innerHTML = c ? (() => {
         const list = db.bookings.filter(b => b.carId === c.id && b.status !== "cancelled" && b.to >= todayS()).map(b => [b.from, b.to])
@@ -389,7 +440,7 @@
               <div class="two"><select id="ef">${["Naftë", "Benzinë", "Hibrid", "Elektrike"].map(v => `<option${v === c.fuel ? " selected" : ""}>${v}</option>`).join("")}</select></div>
               <textarea id="ed" rows="2" maxlength="300" placeholder="${T("Detaje (opsionale)")}">${esc(c.description || "")}</textarea>
               <div class="two"><button class="btn" type="submit">${T("Ruaj")}</button><button class="btn alt" type="button" id="editcancel">${T("Anulo")}</button></div></form>` : ""}
-            <div class="photo-box"><div class="photo-grid">${(c.photos || []).map((p, i) => `<div class="ph"><img src="${esc(p)}" alt="" data-view="${esc(c.id)}:${i}">${i === 0 ? `<b class="cover">★</b>` : `<button type="button" class="mk" data-cover="${esc(c.id)}:${i}" title="${T("Bëje kryesore")}">☆</button>`}<button type="button" class="rm" data-delph="${esc(c.id)}:${i}" aria-label="${T("Fshij")}">×</button></div>`).join("")}</div>
+            <div class="photo-box"><div class="photo-grid">${(c.photos || []).map((p, i) => `<div class="ph">${framed(p, "", `data-view="${esc(c.id)}:${i}"`)}${i === 0 ? `<b class="cover">★</b>` : `<button type="button" class="mk" data-cover="${esc(c.id)}:${i}" title="${T("Bëje kryesore")}">☆</button>`}<button type="button" class="rm" data-delph="${esc(c.id)}:${i}" aria-label="${T("Fshij")}">×</button><button type="button" class="fx" data-frame="${esc(c.id)}:${i}">${T("Rregullo")}</button></div>`).join("")}</div>
               ${(c.photos || []).length < MAXPH ? `<label class="chip photo-add">${T("Shto foto")} (${(c.photos || []).length}/${MAXPH})<input type="file" accept="image/*" multiple hidden data-addph="${esc(c.id)}"></label>` : `<p class="hint">${T("Maksimumi: 10 foto")}</p>`}</div></div></details>`).join("")}
           <details class="svc svc-new" id="newcar"${db.cars.length ? "" : " open"}><summary><b>+ ${T("Shto makinë")}</b></summary><div class="svc-body"><form id="addcar">
             <input id="cn" placeholder="${T("Modeli (p.sh. Audi A4)")}" maxlength="40" required>
@@ -516,10 +567,14 @@
         const id = el.dataset.addph, c = carOf(id), cur = (c.photos || []).slice();
         const files = [...el.files].filter(f => f.type.startsWith("image/")).slice(0, MAXPH - cur.length);
         if (!files.length) return; el.parentElement.firstChild.textContent = "...";
+        const had = cur.length;
         for (const f of files) { try { cur.push(await shrink(f)); } catch (e) {} }
+        if (cur.length === had) { alert(T("Kjo foto nuk mund të lexohet.")); return render(); }
+        if (cur.length === had + 1) cur[had] = (await openFramer(cur[had])) || cur[had];
         setPhotos(id, cur);
       });
       app.querySelectorAll("[data-view]").forEach(el => el.onclick = () => { const [id, i] = el.dataset.view.split(":"); openViewer(carOf(id).photos, +i); });
+      app.querySelectorAll("[data-frame]").forEach(el => el.onclick = async () => { const [id, i] = el.dataset.frame.split(":"), arr = (carOf(id).photos || []).slice(), n = await openFramer(arr[+i]); if (n && n !== arr[+i]) { arr[+i] = n; setPhotos(id, arr); } });
       app.querySelectorAll("[data-delph]").forEach(el => el.onclick = () => { const [id, i] = el.dataset.delph.split(":"), arr = (carOf(id).photos || []).slice(); arr.splice(+i, 1); setPhotos(id, arr); });
       app.querySelectorAll("[data-cover]").forEach(el => el.onclick = () => { const [id, i] = el.dataset.cover.split(":"), arr = (carOf(id).photos || []).slice(); arr.unshift(arr.splice(+i, 1)[0]); setPhotos(id, arr); });
       if ($("cph")) $("cph").onchange = () => { const n = Math.min($("cph").files.length, MAXPH); $("cphn").textContent = n ? "📷 " + n + " " + T("foto të zgjedhura") + ($("cph").files.length > MAXPH ? " · " + T("Maksimumi: 10 foto") : "") : ""; };

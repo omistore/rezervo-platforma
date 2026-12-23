@@ -1,6 +1,16 @@
 // Gjuhët. Teksti shqip është çelësi: T("Kyçu"). Rreshti: "shqip": ["english", "türkçe"].
 (function () {
   const D = {
+    "Rregullo foton": ["Adjust photo", "Fotoğrafı ayarla"],
+    "Rregullo": ["Adjust", "Ayarla"],
+    "Tërhiqe foton brenda kornizës. Kështu e sheh klienti.": ["Drag the photo inside the frame. This is how clients see it.", "Fotoğrafı çerçevenin içinde sürükle. Müşteri böyle görür."],
+    "Zmadho": ["Zoom", "Yakınlaştır"],
+    "Shfaqe të gjithën": ["Show whole photo", "Tamamını göster"],
+    "Mbushe kornizën": ["Fill the frame", "Çerçeveyi doldur"],
+    "foto": ["photos", "fotoğraf"],
+    "Foto": ["Photo", "Fotoğraf"],
+    "Mbyll": ["Close", "Kapat"],
+    "Prek foton për ta zmadhuar": ["Tap the photo to enlarge", "Büyütmek için fotoğrafa dokun"],
     "Ke rezervime në këto data. Ato nuk anulohen vetë. Ta shtoj pushimin?": ["You have bookings on these dates. They are not cancelled automatically. Add the time off?", "Bu tarihlerde randevuların var. Otomatik iptal edilmezler. Tatil eklensin mi?"],
     "Makinat": ["Cars", "Araçlar"],
     "Blloko datat": ["Block dates", "Tarihleri kapat"],
@@ -344,6 +354,16 @@
     "Ora e mbarimit duhet të jetë pas fillimit.": ["The end time must be after the start.", "Bitiş saati başlangıçtan sonra olmalı."]
   };
   const DE = {
+    "Rregullo foton": "Foto anpassen",
+    "Rregullo": "Anpassen",
+    "Tërhiqe foton brenda kornizës. Kështu e sheh klienti.": "Ziehe das Foto im Rahmen. So sehen es deine Kunden.",
+    "Zmadho": "Zoom",
+    "Shfaqe të gjithën": "Ganzes Foto",
+    "Mbushe kornizën": "Rahmen füllen",
+    "foto": "Fotos",
+    "Foto": "Foto",
+    "Mbyll": "Schließen",
+    "Prek foton për ta zmadhuar": "Foto antippen zum Vergrößern",
     "Ke rezervime në këto data. Ato nuk anulohen vetë. Ta shtoj pushimin?": "An diesen Tagen hast du Buchungen. Sie werden nicht automatisch storniert. Freie Tage hinzufügen?",
     "Makinat": "Autos",
     "Blloko datat": "Daten sperren",
