@@ -121,7 +121,7 @@
       const q = search.toLowerCase(), shown = list.filter(b => (filter === "all" || state(b) === filter) && (b.name + " " + b.phone).toLowerCase().includes(q));
       $("list").innerHTML = shown.length ? shown.map(b => {
         const st = state(b), s = stats(b), left = daysLeft(b);
-        const fleet = b.cars.map(c => { const u = s.util(c); return `<div class="a-car"><span><b>${esc(c.name)}</b><small>${esc(c.year)} · ${esc(c.gear)} · ${esc(c.fuel)} · ${+c.price} €/ditë${c.active ? "" : " · <em>çaktivizuar</em>"}</small></span>
+        const fleet = b.cars.map(c => { const u = s.util(c); return `<div class="a-car"><span><b>${esc(c.name)}</b><small>${b.kind === "stay" ? esc((c.rooms || "?") + " dhoma · " + c.seats + " persona") + " · " + (+c.price) + " €/natë" : esc(c.year) + " · " + esc(c.gear) + " · " + esc(c.fuel) + " · " + (+c.price) + " €/ditë"}${c.active ? "" : " · <em>çaktivizuar</em>"}</small></span>
           <span class="a-util" title="Përdorimi në 30 ditët e ardhshme"><i style="width:${u}%"></i><b>${u}%</b></span></div>`; }).join("");
         const next = (b.bookings || []).filter(x => x.status !== "cancelled" && x.to >= today()).sort((a, z) => a.from.localeCompare(z.from)).slice(0, 3)
           .map(x => `<small>${short(x.from)} → ${short(x.to)} · ${esc((b.cars.find(c => c.id === x.carId) || { name: "—" }).name)} · ${esc(x.client)} <em>${x.status === "pending" ? "në pritje" : "aprovuar"}</em></small>`).join("");

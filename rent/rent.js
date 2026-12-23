@@ -3,7 +3,33 @@
 // Rezervimet janë me DATË (marrje → kthim), jo me orë. Të dhënat ruhen në Supabase (shih migration_rent.sql).
 (function () {
   const qs = new URLSearchParams(location.search);
-  const { T, lang } = window.I18N;
+  const { lang } = window.I18N;
+  // Lloji i biznesit: "car" (makina) ose "stay" (vila dhe apartamente me qira ditore). Bizneset ekzistuese janë "car" dhe nuk ndryshojnë.
+  let KIND = "car";
+  const stay = () => KIND === "stay";
+  // Për "stay", fjalët e makinave zëvendësohen me variantet e akomodimit (përkthimet janë te i18n.js).
+  const STAY = {
+    "Rezervo makinën në 3 hapa": "Rezervo qëndrimin në 3 hapa", "Cilën makinë dëshironi?": "Cilën vilë ose apartament dëshironi?",
+    "Kur e merrni dhe kur e ktheni?": "Kur mbërrini dhe kur largoheni?", "Marrja": "Check-in", "Kthimi": "Check-out",
+    "Marrja (check-in) nga ora": "Check-in nga ora", "Kthimi (check-out) deri në orën": "Check-out deri në orën",
+    "Nuk ka makina të lira për momentin.": "Nuk ka akomodime të lira për momentin.", "Datat e zëna për këtë makinë": "Datat e zëna për këtë akomodim",
+    "Zgjidh makinën": "Zgjidh akomodimin", "Kthimi duhet të jetë pas marrjes.": "Check-out duhet të jetë pas check-in.",
+    "Makina nuk është e lirë në këto data. Provo data të tjera.": "Akomodimi nuk është i lirë në këto data. Provo data të tjera.",
+    "Makina nuk është e lirë në këto data.": "Akomodimi nuk është i lirë në këto data.", "Makina nuk ekziston.": "Akomodimi nuk ekziston.",
+    "Çmimi për ditë": "Çmimi për natë", "Makinat": "Akomodimet", "Servis ose ditë kur makina nuk jepet": "Pastrim ose ditë kur akomodimi nuk jepet",
+    "Marrje sot": "Mbërritje sot", "Kthime sot": "Largime sot", "Makina jashtë": "Të zëna sonte", "Marrjet e sotme": "Mbërrijnë sot",
+    "Kthimet e sotme": "Largohen sot", "Jashtë tani": "Qëndrojnë tani", "Marrje": "Mbërritje", "Kthim": "Largim", "Jashtë": "Qëndron",
+    "Prek një datë për të parë makinat e rezervuara.": "Prek një datë për të parë akomodimet e rezervuara.",
+    "Asnjë makinë e rezervuar këtë ditë.": "Asnjë akomodim i rezervuar këtë ditë.", "Shto makinë": "Shto akomodim", "Shto makinën": "Shto akomodimin",
+    "Shto foto të makinës": "Shto foto të akomodimit", "Ndrysho makinën": "Ndrysho akomodimin", "Modeli (p.sh. Audi A4)": "Emri (p.sh. Vila Panorama)",
+    "Vende": "Persona", "vende": "persona", "Ta fshij makinën bashkë me rezervimet e saj?": "Ta fshij akomodimin bashkë me rezervimet e tij?",
+    "A ke nevojë për pushim? Blloko rezervimet për të gjitha makinat": "A ke nevojë për pushim? Blloko rezervimet për të gjitha akomodimet",
+    "Klientët nuk mund ta rezervojnë makinën menjëherë para ose pas një rezervimi; makina lirohet pas pauzës.": "Klientët nuk mund ta rezervojnë akomodimin menjëherë para ose pas një qëndrimi; akomodimi lirohet pas pauzës.",
+    "P.sh. për servis ose pushim. Klientët nuk mund ta rezervojnë makinën në ato ditë.": "P.sh. për pastrim ose riparim. Klientët nuk mund ta rezervojnë akomodimin në ato ditë.",
+    "Check-in dhe check-out (marrja dhe kthimi)": "Check-in dhe check-out", "Ora e marrjes (check-in)": "Ora e check-in", "Ora e kthimit (check-out)": "Ora e check-out",
+    "Makina u përditësua ✓": "Akomodimi u përditësua ✓", "Makina u ruajt ✓": "Akomodimi u ruajt ✓", "Makina u shtua ✓": "Akomodimi u shtua ✓", "Makina u fshi.": "Akomodimi u fshi."
+  };
+  const T = s => window.I18N.T(KIND === "stay" && STAY[s] ? STAY[s] : s);
   const app = document.getElementById("app");
   // Dizajn meshkujor: grafit i errët me theks portokalli (tema "midnight" + data-rent).
   document.documentElement.dataset.theme = "midnight"; document.documentElement.dataset.rent = "1";
@@ -15,6 +41,13 @@
   const todayS = () => iso(new Date());
   const addDays = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return iso(d); };
   const daysBetween = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5) + 1; // përfshirë të dyja ditët
+  // Akomodimet ruhen si "netët e zëna" (nata e parë → nata e fundit); dita e check-out = nata e fundit + 1. Te makinat këto nuk ndryshojnë asgjë.
+  const endD = s => stay() ? addDays(s, 1) : s;
+  const lastOf = z => stay() ? addDays(z, -1) : z;
+  const U = () => stay() ? T("netë") : T("ditë");   // për numrin: "2 netë" / "3 ditë"
+  const P = () => stay() ? T("natë") : T("ditë");   // për çmimin: "/natë" / "/ditë"
+  const isStay = c => c && (c.body === "villa" || c.body === "apartment" || c.body === "house");
+  const STAYTYPE = { villa: "Vilë", apartment: "Apartament", house: "Shtëpi" };
   const MONTHS = ["janar", "shkurt", "mars", "prill", "maj", "qershor", "korrik", "gusht", "shtator", "tetor", "nëntor", "dhjetor"];
   const WD = ["e diel", "e hënë", "e martë", "e mërkurë", "e enjte", "e premte", "e shtunë"];
   const nice = s => { const d = new Date(s + "T12:00:00"); return `${WD[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
@@ -66,13 +99,24 @@
       <rect width="200" height="100" fill="url(#${id}b)"/><ellipse cx="100" cy="76" rx="88" ry="7" fill="#000" opacity=".45"/>
       <g transform="translate(0 10)"><path d="${b[0]}" fill="url(#${id}c)"/><path d="${b[1]}" fill="#0f1114" opacity=".85"/><rect x="6" y="54" width="188" height="2" fill="#000" opacity=".35"/>
       <circle cx="50" cy="58" r="14" fill="#0b0c0e"/><circle cx="50" cy="58" r="7" fill="#7b818c"/><circle cx="150" cy="58" r="14" fill="#0b0c0e"/><circle cx="150" cy="58" r="7" fill="#7b818c"/></g></svg>`; };
+  // Ilustrim i thjeshtë për akomodime pa foto: vilë, apartament ose shtëpi.
+  const stayArt = c => { const id = "s" + String(c.id).replace(/\W/g, "");
+    const body = c.body === "apartment"
+      ? `<rect x="62" y="12" width="76" height="62" rx="3" fill="url(#${id}c)"/>${[0, 1, 2].map(r => [0, 1, 2].map(k => `<rect x="${70 + k * 22}" y="${20 + r * 18}" width="14" height="11" rx="1.5" fill="#0f1114" opacity=".85"/>`).join("")).join("")}<rect x="92" y="62" width="16" height="12" fill="#0f1114" opacity=".85"/>`
+      : `<path d="M54 40 L100 10 L146 40 Z" fill="#23262c"/><rect x="62" y="38" width="76" height="36" fill="url(#${id}c)"/><rect x="92" y="52" width="16" height="22" fill="#0f1114" opacity=".85"/><rect x="70" y="46" width="14" height="12" fill="#0f1114" opacity=".85"/><rect x="116" y="46" width="14" height="12" fill="#0f1114" opacity=".85"/>${c.body === "villa" ? `<rect x="20" y="70" width="38" height="8" rx="4" fill="#3b82f6" opacity=".7"/>` : ""}`;
+    return `<svg viewBox="0 0 200 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><defs><radialGradient id="${id}b" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#363b45"/><stop offset="1" stop-color="#14161a"/></radialGradient><linearGradient id="${id}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b919c"/><stop offset="1" stop-color="#23262c"/></linearGradient></defs>
+      <rect width="200" height="100" fill="url(#${id}b)"/><ellipse cx="100" cy="80" rx="88" ry="6" fill="#000" opacity=".45"/><g transform="translate(0 6)">${body}</g></svg>`; };
+  const art = c => isStay(c) ? stayArt(c) : carArt(c);
+  const specs = c => isStay(c) ? esc([T(STAYTYPE[c.body] || "Akomodim"), c.rooms + " " + T("dhoma"), c.beds + " " + T("shtretër"), c.seats + " " + T("persona")].join(" · "))
+    : `${esc(c.year)} · ${esc(c.seats)} ${T("vende")} · ${esc(T(c.gear))} · ${esc(T(c.fuel))}`;
+  const specsShort = c => isStay(c) ? esc(T(STAYTYPE[c.body] || "Akomodim") + " · " + c.rooms + " " + T("dhoma")) : `${esc(T(c.gear))} · ${esc(T(c.fuel))}`;
   // Korniza 3:2. Vendosja ruhet në fund të fotos si #f=x,y,gjerësia (në të mijtat e kornizës); fotoja origjinale nuk pritet.
   const FR = 1.5, frameOf = p => { const m = /#f=(-?\d{1,5}),(-?\d{1,5}),(\d{1,5})$/.exec(p || ""); return m ? m.slice(1).map(Number) : null; };
   const srcOf = p => String(p || "").split("#")[0];
   const frameCss = f => f ? `position:absolute;left:${f[0] / 10}%;top:${f[1] / 10}%;width:${f[2] / 10}%;height:auto;max-width:none` : "";
   const framed = (p, alt = "", attrs = "") => `<span class="fr" ${attrs}><img src="${esc(srcOf(p))}" alt="${esc(alt)}" draggable="false" style="${frameCss(frameOf(p))}"></span>`;
   const nPhotos = c => Math.max(+c.nphotos || 0, (c.photos || []).length);
-  const carIco = c => `<i class="ico car-ico">${c.photos && c.photos[0] ? framed(c.photos[0]) + (nPhotos(c) > 1 ? `<em>${nPhotos(c)}</em>` : "") : carArt(c)}</i>`;
+  const carIco = c => `<i class="ico car-ico">${c.photos && c.photos[0] ? framed(c.photos[0]) + (nPhotos(c) > 1 ? `<em>${nPhotos(c)}</em>` : "") : art(c)}</i>`;
   // Shikuesi i fotove: hapet me klik, rrëshqitet, mbyllet me ×, Esc ose klik në sfond.
   // more: ngarkon fotot e tjera pasi hapet e para.
   function openViewer(photos, start, more) {
@@ -138,19 +182,20 @@
   // Disponueshmëria: makina është e zënë nëse një rezervim aktiv ose bllokim përputhet me ditët.
   const overlaps = (a1, a2, b1, b2) => a1 <= b2 && a2 >= b1;
   const taken = (db, carId, from, to, ignoreId) =>
-    db.bookings.some(b => b.carId === carId && b.id !== ignoreId && b.status !== "cancelled" && overlaps(from, to, b.from, b.to)) ||
+    db.bookings.some(b => b.carId === carId && (!ignoreId || b.id !== ignoreId) && b.status !== "cancelled" && overlaps(from, to, b.from, b.to)) ||
     db.blocks.some(b => b.carId === carId && overlaps(from, to, b.from, b.to));
   const waNumber = p => { let d = String(p || "").replace(/\D/g, ""); if (d.startsWith("00")) d = d.slice(2); else if (d.startsWith("0")) d = "383" + d.slice(1); else if (d.length <= 9) d = "383" + d; return d; };
   const STATUS = { pending: "Në pritje", approved: "Aprovuar", cancelled: "Anuluar" };
 
   const hero = (title, sub) => `<header class="hero hero--booking"><div class="wrap"><div class="top"><a class="brand" href="${withLang("?c=" + (CUR_SLUG || ""))}">Rezervo Online</a>${langs()}</div>${CUR_PHOTO ? `<img class="avatar" src="${esc(CUR_PHOTO)}" alt="">` : `<div class="avatar" aria-hidden="true">${esc(([...(CUR_NAME || "R")][0] || "R").toUpperCase())}</div>`}<h1>${title}</h1><p>${sub}</p></div></header>`;
-  const carRow = (c, pressed) => `<button type="button" class="row" data-car="${esc(c.id)}" aria-pressed="${pressed}">${carIco(c)}<span><b>${esc(c.name)}</b><small class="service-desc">${esc(c.year)} · ${esc(c.seats)} ${T("vende")} · ${esc(T(c.gear))} · ${esc(T(c.fuel))}</small>${c.description ? `<small class="service-description">${esc(c.description)}</small>` : ""}</span><span class="p">${+c.price}${EUR}<small>/${T("ditë")}</small></span></button>`;
+  const carRow = (c, pressed) => `<button type="button" class="row" data-car="${esc(c.id)}" aria-pressed="${pressed}">${carIco(c)}<span><b>${esc(c.name)}</b><small class="service-desc">${specs(c)}</small>${c.description ? `<small class="service-description">${esc(c.description)}</small>` : ""}</span><span class="p">${+c.price}${EUR}<small>/${P()}</small></span></button>`;
 
   /* ---------- Faqja e klientit ---------- */
   async function client() {
     const slug = qs.get("c"); CUR_SLUG = slug;
     app.innerHTML = hero(T("Po ngarkohet..."), "");
     let biz; try { biz = await api("rent_get_business", { p_slug: slug }); } catch (e) { app.innerHTML = hero("Rent a Car", esc(T(e.message))); return; }
+    KIND = biz.kind === "stay" ? "stay" : "car";
     const toBusy = b => b.busy.map(x => ({ carId: x.carId, from: x.from, to: x.to, status: "approved" }));
     CUR_PHOTO = biz.photo || null; CUR_NAME = biz.name;
     document.documentElement.dataset.rtheme = biz.theme || "green";
@@ -183,21 +228,22 @@
     let view = 1; // hapi aktual: 1 makina, 2 datat, 3 emri
     const closedHit = (a, b) => (db.closed || []).some(r => overlaps(a, b, r.from, r.to));
 
-    const ok = () => carId && from && to && from <= to && from >= todayS() && !closedHit(from, to) && !taken(db, carId, from, to);
+    const cnt = (a, z) => a && z && a <= lastOf(z) ? daysBetween(a, lastOf(z)) : 0;   // ditë (makina) ose net (akomodime)
+    const ok = () => carId && from && to && from <= lastOf(to) && from >= todayS() && !closedHit(from, lastOf(to)) && !taken(db, carId, from, lastOf(to));
     function draw() {
       $("cars").innerHTML = cars.map(c => carRow(c, c.id === carId)).join("") || `<p class="hint">${T("Nuk ka makina të lira për momentin.")}</p>`;
       document.querySelectorAll("[data-car] .car-ico .fr").forEach(fr => { fr.title = T("Prek foton për ta zmadhuar"); fr.onclick = e => { e.stopPropagation(); const c = cars.find(x => x.id === fr.closest("[data-car]").dataset.car); openViewer(c.photos, 0, () => allPhotos(c)); }; });
       document.querySelectorAll("[data-car]").forEach(el => el.onclick = () => { carId = el.dataset.car; $("c2").classList.remove("off"); $("c3").classList.remove("off"); draw(); ensureGal(carId); });
       const gc = car();
-      $("gal").innerHTML = gc && !(gc.photos && gc.photos.length) ? `<div class="rent-gal rent-art">${carArt(gc)}</div>` : gc && gc.photos && gc.photos.length ? `<div class="rent-gal">${gc.photos.map((p, i) => framed(p, gc.name, `data-i="${i}"`)).join("")}</div><p class="hint center">${T("Prek foton për ta zmadhuar")}${gc.photos.length > 1 ? " · " + gc.photos.length + " " + T("foto") : ""}</p>` : "";
+      $("gal").innerHTML = gc && !(gc.photos && gc.photos.length) ? `<div class="rent-gal rent-art">${art(gc)}</div>` : gc && gc.photos && gc.photos.length ? `<div class="rent-gal">${gc.photos.map((p, i) => framed(p, gc.name, `data-i="${i}"`)).join("")}</div><p class="hint center">${T("Prek foton për ta zmadhuar")}${gc.photos.length > 1 ? " · " + gc.photos.length + " " + T("foto") : ""}</p>` : "";
       $("gal").querySelectorAll(".fr").forEach(fr => fr.onclick = () => openViewer(gc.photos, +fr.dataset.i, () => allPhotos(gc)));
-      const c = car(), n = from && to && from <= to ? daysBetween(from, to) : 0;
+      const c = car(), n = cnt(from, to);
       $("busy").innerHTML = c ? (() => {
         const list = db.bookings.filter(b => b.carId === c.id && b.status !== "cancelled" && b.to >= todayS()).map(b => [b.from, b.to])
           .concat(db.blocks.filter(b => b.carId === c.id && b.to >= todayS()).map(b => [b.from, b.to])).sort();
-        return list.length ? T("Datat e zëna për këtë makinë") + ": " + list.map(([a, z]) => `<b>${short(a)}–${short(z)}</b>`).join(", ") : "";
+        return list.length ? T("Datat e zëna për këtë makinë") + ": " + list.map(([a, z]) => `<b>${short(a)}–${short(endD(z))}</b>`).join(", ") : "";
       })() : "";
-      $("avail").innerHTML = !c ? T("Zgjidh makinën") : n < 1 ? `<span class="err">${T("Kthimi duhet të jetë pas marrjes.")}</span>` : closedHit(from, to) ? `<span class="err">${T("Biznesi është në pushim në këto data.")}</span>` : taken(db, c.id, from, to) ? `<span class="err">${T("Makina nuk është e lirë në këto data. Provo data të tjera.")}</span>` : `✓ ${T("E lirë")} · ${n} ${T("ditë")} × ${+c.price}${EUR} = <b>${n * c.price}${EUR}</b>`;
+      $("avail").innerHTML = !c ? T("Zgjidh makinën") : n < 1 ? `<span class="err">${T("Kthimi duhet të jetë pas marrjes.")}</span>` : closedHit(from, lastOf(to)) ? `<span class="err">${T("Biznesi është në pushim në këto data.")}</span>` : taken(db, c.id, from, lastOf(to)) ? `<span class="err">${T("Makina nuk është e lirë në këto data. Provo data të tjera.")}</span>` : `✓ ${T("E lirë")} · ${n} ${U()} × ${+c.price}${EUR} = <b>${n * c.price}${EUR}</b>`;
       $("sum").innerHTML = c ? `<b>${esc(c.name)}${n > 0 && ok() ? " · " + n * c.price + EUR : ""}</b><span class="when">${short(from)} → ${short(to)}</span>` : `<b>${T("Zgjidh makinën")}</b>`;
       $("c2").classList.toggle("off", !carId); $("c3").classList.toggle("off", !ok());
       $("go").disabled = view === 1 ? !carId : !ok();
@@ -210,7 +256,9 @@
     $("back").onclick = () => goStep(Math.max(1, view - 1));
     $("go").onclick = () => { if (view < 3) goStep(view + 1); else $("c3").requestSubmit(); };
     $("c3").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); $("c3").requestSubmit(); } });
-    $("rf").onchange = () => { from = $("rf").value; if (to < from) { to = from; $("rt").value = to; } draw(); };
+    const minTo = () => stay() ? addDays(from, 1) : from;
+    $("rt").min = stay() ? addDays(todayS(), 1) : todayS();
+    $("rf").onchange = () => { from = $("rf").value; if (to < minTo()) { to = minTo(); $("rt").value = to; } draw(); };
     $("rt").onchange = () => { to = $("rt").value; draw(); };
     let sending = false;
     $("c3").onsubmit = async e => {
@@ -223,15 +271,15 @@
       if (igRaw && !igv) { $("err").textContent = T("Instagram nuk është i saktë."); $("ig").focus(); return; }
       if (!carId || $("hp").value) return;
       sending = true; $("go").disabled = true; $("err").textContent = "";
-      try { await api("rent_book", { p_slug: slug, p_car: carId, p_from: from, p_to: to, p_name: nm, p_phone: ph, ...(igv ? { p_instagram: igv } : {}) }); done = { car: car(), from, to, nm }; finish(); }
+      try { await api("rent_book", { p_slug: slug, p_car: carId, p_from: from, p_to: lastOf(to), p_name: nm, p_phone: ph, ...(igv ? { p_instagram: igv } : {}) }); done = { car: car(), from, to, nm }; finish(); }
       catch (x) { sending = false; $("err").textContent = T(x.message);
         try { db.bookings = toBusy(await api("rent_get_business", { p_slug: slug })); } catch (y) {}
         draw(); }
     };
     function finish() {
-      const n = daysBetween(done.from, done.to);
+      const n = cnt(done.from, done.to);
       app.innerHTML = hero(T("U dërgua ✓"), esc(db.name)) + `<main class="main booking"><div class="wrap"><section class="card center"><h2 class="mid">${esc(done.car.name)}</h2>
-        <p>${esc(nice(done.from))} → ${esc(nice(done.to))}</p><p class="hint">🕐 ${T("Marrja (check-in) nga ora")} <b>${hm(db.pickup)}</b> · ${T("Kthimi (check-out) deri në orën")} <b>${hm(db.ret)}</b></p><p><b>${n} ${T("ditë")} · ${n * done.car.price}${EUR}</b></p>
+        <p>${esc(nice(done.from))} → ${esc(nice(done.to))}</p><p class="hint">🕐 ${T("Marrja (check-in) nga ora")} <b>${hm(db.pickup)}</b> · ${T("Kthimi (check-out) deri në orën")} <b>${hm(db.ret)}</b></p><p><b>${n} ${U()} · ${n * done.car.price}${EUR}</b></p>
         <p>${T("Mezi presim t'ju takojmë")}, ${esc(done.nm)}!</p><p class="hint">${T("Biznesi do ta konfirmojë rezervimin.")}</p>
         <a class="btn alt" href="${withLang("?c=" + (CUR_SLUG || ""))}">${T("Rezervim tjetër")}</a></section></div></main>`;
     }
@@ -241,11 +289,12 @@
   /* ---------- Regjistrimi dhe hyrja ---------- */
   function auth(msg, mode) {
     mode = mode || "login"; const reg = mode === "reg";
-    app.innerHTML = hero("Rent a Car", T("Paneli i biznesit")) + `<main class="main"><div class="wrap">
+    app.innerHTML = hero(T("Rent a Car dhe qira ditore"), T("Paneli i biznesit")) + `<main class="main"><div class="wrap">
       <nav class="jump"><button type="button" class="chip" data-m="login" aria-pressed="${!reg}">${T("Kyçu")}</button><button type="button" class="chip" data-m="reg" aria-pressed="${reg}">${T("Regjistrohu")}</button></nav>
       <form class="card" id="af" novalidate>
         ${reg ? `<input id="an" placeholder="${T("Emri i kompanisë")}" maxlength="50" autocomplete="organization">` : ""}
         <input id="ap" type="tel" autocomplete="tel" placeholder="${T("Numri i telefonit")} +383 44 123 456" maxlength="20">
+        ${reg ? `<label class="hint" for="ak">${T("Çfarë jep me qira?")}</label><select id="ak" aria-label="${T("Çfarë jep me qira?")}"><option value="car">${T("Makina (Rent a Car)")}</option><option value="stay">${T("Vila dhe apartamente (qira ditore)")}</option></select>` : ""}
         ${reg ? `<select id="ac" aria-label="${T("Shteti")}"><option value="XK">Kosovë</option><option value="AL">Shqipëri</option><option value="TR">Turqi</option><option value="DE">Gjermani</option></select>` : ""}
         <input id="aw" type="password" autocomplete="${reg ? "new-password" : "current-password"}" placeholder="${T("Fjalëkalimi")}${reg ? " (" + T("të paktën 8 shenja") + ")" : ""}" maxlength="100">
         <div class="err" role="alert" id="aerr">${esc(msg || "")}</div>
@@ -264,7 +313,7 @@
       if (!pw) { err.textContent = T("Shkruaj fjalëkalimin."); return; }
       $("asend").disabled = true;
       try {
-        const r = reg ? await api("rent_register", { p_name: $("an").value.trim(), p_password: pw, p_phone: ph, p_country: $("ac").value }) : await api("rent_login", { p_phone: ph, p_password: pw });
+        const r = reg ? await api("rent_register", { p_name: $("an").value.trim(), p_password: pw, p_phone: ph, p_country: $("ac").value, ...($("ak").value === "stay" ? { p_kind: "stay" } : {}) }) : await api("rent_login", { p_phone: ph, p_password: pw });
         localStorage.setItem(TKEY, r.token); panel();
       } catch (x) { $("asend").disabled = false; err.textContent = T(x.message); }
     };
@@ -303,7 +352,7 @@
     const tok = () => localStorage.getItem(TKEY), PH = {};
     if (!tok()) return auth();
     let page = sessionStorage.getItem("rent_page") || "today", bkFilter = "pending", openCar = null, chatUnread = 0, chatTimer = 0, editCar = null, chatImg = null, calSel = todayS(), calYM = [+todayS().slice(0, 4), +todayS().slice(5, 7) - 1];
-    const refresh = async () => { STORE = await api("rent_owner_data", { p_token: tok() }); STORE.cars.forEach(c => { c.price = +c.price; if (PH[c.id]) c.photos = PH[c.id]; }); CUR_SLUG = STORE.slug; CUR_PHOTO = STORE.photo || null; CUR_NAME = STORE.name; document.documentElement.dataset.rtheme = STORE.theme || "green"; };
+    const refresh = async () => { STORE = await api("rent_owner_data", { p_token: tok() }); STORE.cars.forEach(c => { c.price = +c.price; if (PH[c.id]) c.photos = PH[c.id]; }); KIND = STORE.kind === "stay" ? "stay" : "car"; CUR_SLUG = STORE.slug; CUR_PHOTO = STORE.photo || null; CUR_NAME = STORE.name; document.documentElement.dataset.rtheme = STORE.theme || "green"; };
     /* ---------- Njoftimi për rezervim të ri (punon sa paneli është i hapur) ---------- */
     const baseTitle = document.title.replace(/^\(\d+\) /, ""), alerted = new Set(), pad2 = n => String(n).padStart(2, "0");
     let audio = null, notifOpen = false, notifFresh = [];
@@ -332,13 +381,13 @@
       const count = notifOpen ? 0 : fresh.length;
       document.title = (count ? "(" + count + ") " : "") + baseTitle;
       box.innerHTML = `<button type="button" id="notifhead" aria-expanded="${notifOpen}"><span>🔔 ${T("Njoftimet")}</span>${count ? `<b class="count">${count}</b>` : ""}<small>${list.length ? esc(came(list[0].created_at)) : ""}</small><i aria-hidden="true">${notifOpen ? "▲" : "▼"}</i></button>` +
-        (notifOpen ? `<div class="nlist">${list.length ? list.map(x => `<button type="button" class="row${notifFresh.includes(x.id) ? " fresh" : ""}" data-notif="${esc(x.id)}"><span><b>${esc(x.client)} — ${esc(cn(x.carId))}</b><small>${esc(nice(x.from))} → ${esc(nice(x.to))}</small><small class="when">${esc(came(x.created_at))}</small></span></button>`).join("") : `<p class="hint">${T("Ende asnjë rezervim.")}</p>`}</div>` : "");
+        (notifOpen ? `<div class="nlist">${list.length ? list.map(x => `<button type="button" class="row${notifFresh.includes(x.id) ? " fresh" : ""}" data-notif="${esc(x.id)}"><span><b>${esc(x.client)} — ${esc(cn(x.carId))}</b><small>${esc(nice(x.from))} → ${esc(nice(endD(x.to)))}</small><small class="when">${esc(came(x.created_at))}</small></span></button>`).join("") : `<p class="hint">${T("Ende asnjë rezervim.")}</p>`}</div>` : "");
       $("notifhead").onclick = () => { notifOpen = !notifOpen; notifFresh = notifOpen ? fresh.map(x => x.id) : []; if (notifOpen) writeSeen(b.slug, seen.concat(notifFresh)); checkNew(); };
       box.querySelectorAll("[data-notif]").forEach(el => el.onclick = () => { const g = app.querySelector('[data-go="bk"]'); bkFilter = "all"; if (g) g.click(); });
       const unheard = fresh.filter(x => !alerted.has(x.id));
       if (!unheard.length) return;
       unheard.forEach(x => alerted.add(x.id));
-      beep(); systemNotify(unheard[0].client + " · " + nice(unheard[0].from) + " → " + nice(unheard[0].to));
+      beep(); systemNotify(unheard[0].client + " · " + nice(unheard[0].from) + " → " + nice(endD(unheard[0].to)));
     }
     clearInterval(window.__rentPoll);
     window.__rentPoll = setInterval(async () => {
@@ -357,6 +406,13 @@
       }
       const db = load(); const notifyOn = canNotify() && Notification.permission === "granted";
       const carName = id => (db.cars.find(c => c.id === id) || { name: "—" }).name;
+      // Mesazhet e WhatsApp: tekst i veçantë për akomodime (check-in / check-out); për makina mbetet ai i vjetri.
+      const waApproved = b => stay()
+        ? `Përshëndetje ${b.client}! Rezervimi juaj për ${carName(b.carId)} (check-in ${nice(b.from)}, check-out ${nice(endD(b.to))}) u aprovua. Check-in nga ora ${hm(db.pickup)}, check-out deri në orën ${hm(db.ret)}. Ju falënderojmë! — ${db.name}`
+        : `Përshëndetje ${b.client}! Rezervimi juaj për ${carName(b.carId)} (${nice(b.from)} → ${nice(b.to)}) u aprovua. Marrja nga ora ${hm(db.pickup)}, kthimi deri në orën ${hm(db.ret)}. Ju falënderojmë! — ${db.name}`;
+      const waReminder = b => stay()
+        ? "Përshëndetje " + b.client + ", ju kujtojmë rezervimin tuaj për " + carName(b.carId) + " (check-in " + nice(b.from) + ", check-out " + nice(endD(b.to)) + "). Check-in nga ora " + hm(db.pickup) + ", check-out deri në orën " + hm(db.ret) + ". — " + db.name
+        : "Përshëndetje " + b.client + ", ju kujtojmë rezervimin tuaj për " + carName(b.carId) + " (" + nice(b.from) + " → " + nice(b.to) + "). Marrja nga ora " + hm(db.pickup) + ", kthimi deri në orën " + hm(db.ret) + ". — " + db.name;
       const pend = db.bookings.filter(b => b.status === "pending" && b.to >= todayS()).length;
       if (page !== "chat") { try { chatUnread = +(await api("rent_support_thread", { p_token: tok(), p_mark: false })).unread || 0; } catch (e) { chatUnread = 0; } }
       const NAVI = { today: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>', bk: '<path d="M4 13 6.5 5h11L20 13v6H4zM4 13h5l1 2.5h4l1-2.5h5"/>',
@@ -368,9 +424,9 @@
       const isSub = MORE.some(([id]) => id === page);
       const bkRow = b => {
         const car = db.cars.find(c => c.id === b.carId), n = daysBetween(b.from, b.to), total = car ? n * car.price : 0;
-        const msg = `Përshëndetje ${b.client}! Rezervimi juaj për ${carName(b.carId)} (${nice(b.from)} → ${nice(b.to)}) u aprovua. Marrja nga ora ${hm(db.pickup)}, kthimi deri në orën ${hm(db.ret)}. Ju falënderojmë! — ${db.name}`;
+        const msg = waApproved(b);
         const wa = "https://wa.me/" + waNumber(b.phone) + "?text=" + encodeURIComponent(msg);
-        return `<div class="row bk ${b.status}"><span><b>${esc(carName(b.carId))} · ${short(b.from)} → ${short(b.to)}</b><small>${esc(b.client)} · <a class="tel" target="_blank" rel="noopener" href="${esc(wa)}">${esc(b.phone)}</a> · ${n} ${T("ditë")} · ${total}${EUR}</small></span>
+        return `<div class="row bk ${b.status}"><span><b>${esc(carName(b.carId))} · ${short(b.from)} → ${short(endD(b.to))}</b><small>${esc(b.client)} · <a class="tel" target="_blank" rel="noopener" href="${esc(wa)}">${esc(b.phone)}</a> · ${n} ${U()} · ${total}${EUR}</small></span>
           <em class="badge">${b.demo ? T("Shembull") + " · " : ""}${T(STATUS[b.status])}</em>
           <span class="acts">${b.status === "pending" ? `<a class="chip wa main-act" target="_blank" rel="noopener" data-ok="${esc(b.id)}" title="${T("Aprovon rezervimin dhe hap WhatsApp-in me mesazhin gati.")}" href="${esc(wa)}">✓ ${T("Aprovo me WhatsApp")}</a><button type="button" class="chip ok" data-ok="${esc(b.id)}" title="${T("Aprovon rezervimin; klienti nuk njoftohet vetë.")}">${T("Aprovo")}</button>` : ""}
           ${b.status === "cancelled" ? `<button type="button" class="chip ok" data-back="${esc(b.id)}">${T("Rikthe")}</button>` : `<button type="button" class="chip no" data-no="${esc(b.id)}" title="${T("Anulon rezervimin; ora ose datat lirohen.")}">${T("Anulo")}</button>`}
@@ -412,10 +468,10 @@
       };
       // Sot: marrjet, kthimet dhe makinat që janë jashtë tani (vetëm rezervimet e aprovuara).
       const td = todayS(), okb = db.bookings.filter(b => b.status === "approved");
-      const pick = okb.filter(b => b.from === td), ret = okb.filter(b => b.to === td), out = okb.filter(b => b.from < td && b.to > td);
+      const pick = okb.filter(b => b.from === td), ret = okb.filter(b => endD(b.to) === td), out = okb.filter(b => b.from < td && (stay() ? b.to >= td : b.to > td));
       const free = db.cars.filter(c => c.active && !okb.some(b => b.carId === c.id && overlaps(td, td, b.from, b.to)) && !db.blocks.some(x => x.carId === c.id && overlaps(td, td, x.from, x.to)));
-      const waTo = b => "https://wa.me/" + waNumber(b.phone) + "?text=" + encodeURIComponent("Përshëndetje " + b.client + ", ju kujtojmë rezervimin tuaj për " + carName(b.carId) + " (" + nice(b.from) + " → " + nice(b.to) + "). Marrja nga ora " + hm(db.pickup) + ", kthimi deri në orën " + hm(db.ret) + ". — " + db.name);
-      const todayRow = (b, note) => `<div class="row"><span><b>${esc(carName(b.carId))}</b><small>${esc(b.client)} · <a class="tel" target="_blank" rel="noopener" href="${esc(waTo(b))}">${esc(b.phone)}</a> · ${short(b.from)} → ${short(b.to)}</small></span><em class="badge">${note}</em></div>`;
+      const waTo = b => "https://wa.me/" + waNumber(b.phone) + "?text=" + encodeURIComponent(waReminder(b));
+      const todayRow = (b, note) => `<div class="row"><span><b>${esc(carName(b.carId))}</b><small>${esc(b.client)} · <a class="tel" target="_blank" rel="noopener" href="${esc(waTo(b))}">${esc(b.phone)}</a> · ${short(b.from)} → ${short(endD(b.to))}</small></span><em class="badge">${note}</em></div>`;
       const group = (title, list, note) => `<h3 class="rent-h3">${title} <b class="count">${list.length}</b></h3>${list.length ? list.map(b => todayRow(b, note)).join("") : `<p class="hint">—</p>`}`;
       // Kërkesat që presin (jo të kaluarat); te Rezervimet të kaluarat dalin poshtë.
       const waiting = sorted.filter(b => b.status === "pending" && b.to >= td);
@@ -430,23 +486,25 @@
         bk: `<h2>${T("Rezervimet")}</h2><div class="pfilter" role="group" aria-label="${T("Rezervimet")}">${[["pending", "Në pritje"], ["approved", "Aprovuar"], ["all", "Të gjitha"]].map(([id, t]) => `<button type="button" data-filter="${id}" aria-pressed="${id === bkFilter}">${T(t)}</button>`).join("")}</div>
           ${coming.length ? coming.map(bkRow).join("") : `<p class="hint">${T(sorted.length ? "Këtu nuk ka rezervime të ardhshme." : "Nuk ka rezervime ende.")}</p>`}
           ${gone.length ? `<h3 class="sub">${T("Të kaluara")} <b class="count quiet">${gone.length}</b></h3>${gone.map(bkRow).join("")}` : ""}`,
-        cars: `<h2>${T("Makinat")}</h2>${db.cars.map(c => `<details class="svc" data-car="${esc(c.id)}"${openCar === c.id || editCar === c.id ? " open" : ""}><summary>${carIco(c)}<span><b>${esc(c.name)}</b><small>${c.active ? "" : T("Joaktive") + " · "}${esc(T(c.gear))} · ${esc(T(c.fuel))}</small></span><strong>${+c.price}€</strong></summary><div class="svc-body"><div class="row"><span><small>${esc(c.year)} · ${esc(c.seats)} ${T("vende")} · ${esc(T(c.gear))} · ${esc(T(c.fuel))}</small></span>
+        cars: `<h2>${T("Makinat")}</h2>${db.cars.map(c => `<details class="svc" data-car="${esc(c.id)}"${openCar === c.id || editCar === c.id ? " open" : ""}><summary>${carIco(c)}<span><b>${esc(c.name)}</b><small>${c.active ? "" : T("Joaktive") + " · "}${specsShort(c)}</small></span><strong>${+c.price}€</strong></summary><div class="svc-body"><div class="row"><span><small>${specs(c)}</small></span>
             <label class="dur-field">${T("Çmimi për ditë")} (€)<input data-price="${esc(c.id)}" type="number" min="1" step="1" value="${+c.price}"></label>
             <span class="acts"><button type="button" class="chip" data-editcar="${esc(c.id)}">${T("Ndrysho")}</button><button type="button" class="chip" data-toggle="${esc(c.id)}">${c.active ? T("Çaktivizo") : T("Aktivizo")}</button><button type="button" class="chip no" data-delcar="${esc(c.id)}">${T("Fshij")}</button></span></div>
             ${editCar === c.id ? `<form class="card" data-editform="${esc(c.id)}"><h3 class="rent-h3">${T("Ndrysho makinën")}</h3>
               <input id="en" value="${esc(c.name)}" maxlength="40" required>
-              <div class="two"><input id="ey" type="number" min="1990" max="2100" value="${+c.year}"><input id="es" type="number" min="1" max="9" value="${+c.seats}"></div>
+              ${stay() ? `<div class="two"><select id="eb" aria-label="${T("Lloji")}">${Object.entries(STAYTYPE).map(([v, t]) => `<option value="${v}"${v === c.body ? " selected" : ""}>${T(t)}</option>`).join("")}</select><label class="dur-field">${T("Persona")}<input id="es" type="number" min="1" max="30" value="${+c.seats || 2}"></label></div>
+              <div class="two"><label class="dur-field">${T("Dhoma")}<input id="er" type="number" min="1" max="30" value="${+c.rooms || 1}"></label><label class="dur-field">${T("Shtretër")}<input id="ebd" type="number" min="1" max="40" value="${+c.beds || 1}"></label></div>` : `<div class="two"><input id="ey" type="number" min="1990" max="2100" value="${+c.year}"><input id="es" type="number" min="1" max="9" value="${+c.seats}"></div>
               <div class="two"><select id="eg">${["Manual", "Automatik"].map(v => `<option${v === c.gear ? " selected" : ""}>${v}</option>`).join("")}</select><select id="eb">${[["sedan", "Sedan"], ["hatch", "Hatchback"], ["suv", "SUV"]].map(([v, t]) => `<option value="${v}"${v === c.body ? " selected" : ""}>${t}</option>`).join("")}</select></div>
-              <div class="two"><select id="ef">${["Naftë", "Benzinë", "Hibrid", "Elektrike"].map(v => `<option${v === c.fuel ? " selected" : ""}>${v}</option>`).join("")}</select></div>
+              <div class="two"><select id="ef">${["Naftë", "Benzinë", "Hibrid", "Elektrike"].map(v => `<option${v === c.fuel ? " selected" : ""}>${v}</option>`).join("")}</select></div>`}
               <textarea id="ed" rows="2" maxlength="300" placeholder="${T("Detaje (opsionale)")}">${esc(c.description || "")}</textarea>
               <div class="two"><button class="btn" type="submit">${T("Ruaj")}</button><button class="btn alt" type="button" id="editcancel">${T("Anulo")}</button></div></form>` : ""}
             <div class="photo-box"><div class="photo-grid">${(c.photos || []).map((p, i) => `<div class="ph">${framed(p, "", `data-view="${esc(c.id)}:${i}"`)}${i === 0 ? `<b class="cover">★</b>` : `<button type="button" class="mk" data-cover="${esc(c.id)}:${i}" title="${T("Bëje kryesore")}">☆</button>`}<button type="button" class="rm" data-delph="${esc(c.id)}:${i}" aria-label="${T("Fshij")}">×</button><button type="button" class="fx" data-frame="${esc(c.id)}:${i}">${T("Rregullo")}</button></div>`).join("")}</div>
               ${(c.photos || []).length < MAXPH ? `<label class="chip photo-add">${T("Shto foto")} (${(c.photos || []).length}/${MAXPH})<input type="file" accept="image/*" multiple hidden data-addph="${esc(c.id)}"></label>` : `<p class="hint">${T("Maksimumi: 10 foto")}</p>`}</div></div></details>`).join("")}
           <details class="svc svc-new" id="newcar"${db.cars.length ? "" : " open"}><summary><b>+ ${T("Shto makinë")}</b></summary><div class="svc-body"><form id="addcar">
             <input id="cn" placeholder="${T("Modeli (p.sh. Audi A4)")}" maxlength="40" required>
-            <div class="two"><input id="cy" type="number" placeholder="${T("Viti")}" min="1990" max="2100" value="2022"><input id="cs" type="number" placeholder="${T("Vende")}" min="1" max="9" value="5"></div>
+            ${stay() ? `<div class="two"><select id="cb" aria-label="${T("Lloji")}">${Object.entries(STAYTYPE).map(([v, t]) => `<option value="${v}">${T(t)}</option>`).join("")}</select><label class="dur-field">${T("Persona")}<input id="cs" type="number" min="1" max="30" value="4"></label></div>
+            <div class="two"><label class="dur-field">${T("Dhoma")}<input id="cr" type="number" min="1" max="30" value="2"></label><label class="dur-field">${T("Shtretër")}<input id="cbd" type="number" min="1" max="40" value="2"></label></div>` : `<div class="two"><input id="cy" type="number" placeholder="${T("Viti")}" min="1990" max="2100" value="2022"><input id="cs" type="number" placeholder="${T("Vende")}" min="1" max="9" value="5"></div>
             <div class="two"><select id="cg"><option>Manual</option><option>Automatik</option></select><select id="cb"><option value="sedan">Sedan</option><option value="hatch">Hatchback</option><option value="suv">SUV</option></select></div>
-            <div class="two"><select id="cf"><option>Naftë</option><option>Benzinë</option><option>Hibrid</option><option>Elektrike</option></select></div>
+            <div class="two"><select id="cf"><option>Naftë</option><option>Benzinë</option><option>Hibrid</option><option>Elektrike</option></select></div>`}
             <input id="cp" type="number" placeholder="${T("Çmimi për ditë")} (€)" min="1" required>
             <textarea id="cd" rows="2" maxlength="300" placeholder="${T("Detaje (opsionale)")}"></textarea>
             <label class="chip photo-add" style="display:block;margin:8px 0;text-align:center">${T("Shto foto të makinës")} (${T("deri në")} ${MAXPH}) <input id="cph" type="file" accept="image/*" multiple hidden></label><div id="cphn" class="hint"></div>
@@ -560,7 +618,10 @@
       app.querySelectorAll("[data-editcar]").forEach(el => el.onclick = () => { editCar = editCar === el.dataset.editcar ? null : el.dataset.editcar; render(); });
       if ($("editcancel")) $("editcancel").onclick = () => { editCar = null; render(); };
       app.querySelectorAll("[data-editform]").forEach(f => f.onsubmit = async e => { e.preventDefault(); const id = f.dataset.editform;
-        if (await act("rent_edit_car", { p_id: id, p_name: $("en").value.trim(), p_year: +$("ey").value || 2022, p_seats: +$("es").value || 5, p_gear: $("eg").value, p_fuel: $("ef").value, p_body: $("eb").value, p_description: $("ed").value.trim() }, "Makina u ruajt ✓")) editCar = null; });
+        const args = stay()
+          ? { p_id: id, p_name: $("en").value.trim(), p_year: null, p_seats: +$("es").value || 2, p_gear: null, p_fuel: null, p_body: $("eb").value, p_description: $("ed").value.trim(), p_rooms: +$("er").value || 1, p_beds: +$("ebd").value || 1 }
+          : { p_id: id, p_name: $("en").value.trim(), p_year: +$("ey").value || 2022, p_seats: +$("es").value || 5, p_gear: $("eg").value, p_fuel: $("ef").value, p_body: $("eb").value, p_description: $("ed").value.trim() };
+        if (await act("rent_edit_car", args, "Makina u ruajt ✓")) editCar = null; });
       app.querySelectorAll("[data-delcar]").forEach(el => el.onclick = () => confirm(T("Ta fshij makinën bashkë me rezervimet e saj?")) && act("rent_delete_car", { p_id: el.dataset.delcar }, "Makina u fshi."));
       app.querySelectorAll("[data-delblk]").forEach(el => el.onclick = () => act("rent_delete_block", { p_id: el.dataset.delblk }, "Bllokimi u hoq."));
       app.querySelectorAll("[data-addph]").forEach(el => el.onchange = async () => {
@@ -581,7 +642,10 @@
       if ($("addcar")) $("addcar").onsubmit = async e => { e.preventDefault(); const p = +$("cp").value; if (!(p > 0) || $("cn").value.trim().length < 2) return;
         const btn = e.submitter || $("addcar").querySelector("button[type=submit]"); if (btn) btn.disabled = true;
         const photos = []; for (const f of [...$("cph").files].filter(f => f.type.startsWith("image/")).slice(0, MAXPH)) { try { photos.push(await shrink(f)); } catch (x) {} }
-        const ok = await act("rent_save_car", { p_name: $("cn").value.trim(), p_year: +$("cy").value || 2022, p_seats: +$("cs").value || 5, p_gear: $("cg").value, p_fuel: $("cf").value, p_body: $("cb").value, p_price: p, p_photos: photos, p_description: $("cd").value.trim() }, "Makina u shtua ✓");
+        const carArgs = stay()
+          ? { p_name: $("cn").value.trim(), p_year: null, p_seats: +$("cs").value || 2, p_gear: null, p_fuel: null, p_body: $("cb").value, p_price: p, p_photos: photos, p_description: $("cd").value.trim(), p_rooms: +$("cr").value || 1, p_beds: +$("cbd").value || 1 }
+          : { p_name: $("cn").value.trim(), p_year: +$("cy").value || 2022, p_seats: +$("cs").value || 5, p_gear: $("cg").value, p_fuel: $("cf").value, p_body: $("cb").value, p_price: p, p_photos: photos, p_description: $("cd").value.trim() };
+        const ok = await act("rent_save_car", carArgs, "Makina u shtua ✓");
         if (!ok && btn) btn.disabled = false; };
       const redraw = async () => { const y = scrollY; await render(); scrollTo(0, y); };
       app.querySelectorAll("[data-cal]").forEach(el => el.onclick = () => { calSel = el.dataset.cal; redraw(); });
@@ -592,7 +656,7 @@
         const drawOffs = () => { $("offlist").innerHTML = offs.map((r, i) => `<div class="row"><span><b>${esc(short(r.from))} → ${esc(short(r.to))}</b></span><span class="acts"><button type="button" class="chip no" data-rmoff="${i}">${T("Fshij")}</button></span></div>`).join(""); $("offlist").querySelectorAll("[data-rmoff]").forEach(el => el.onclick = () => { offs.splice(+el.dataset.rmoff, 1); drawOffs(); }); };
         drawOffs();
         $("addoff").onclick = () => { const a = $("offa").value, z = $("offz").value; if (!a || !z || a > z) return alert(T("Kthimi duhet të jetë pas marrjes.")); const had = load().bookings.filter(b => b.status !== "cancelled" && overlaps(a, z, b.from, b.to));
-          if (had.length && !confirm(T("Ke rezervime në këto data. Ato nuk anulohen vetë. Ta shtoj pushimin?") + "\n\n" + had.slice(0, 6).map(b => `${short(b.from)} → ${short(b.to)} · ${b.client}`).join("\n"))) return;
+          if (had.length && !confirm(T("Ke rezervime në këto data. Ato nuk anulohen vetë. Ta shtoj pushimin?") + "\n\n" + had.slice(0, 6).map(b => `${short(b.from)} → ${short(endD(b.to))} · ${b.client}`).join("\n"))) return;
           offs.push({ from: a, to: z }); drawOffs(); };
         $("fh").onsubmit = async e => { e.preventDefault(); const m = v => +v.slice(0, 2) * 60 + +v.slice(3, 5); if (!$("hp1").value || !$("hp2").value) return;
           $("saveall").disabled = true; $("fherr").textContent = "";
@@ -621,12 +685,12 @@
 
   /* ---------- Faqja kryesore ---------- */
   function home() {
-    app.innerHTML = `<header class="hero hero--page"><div class="wrap"><div class="top"><a class="top-login" href="${withLang("?panel")}">${T("Kyçu / Regjistrohu")}</a></div><div class="avatar" aria-hidden="true">R</div><h1>Rent a Car</h1><p>${T("Linku yt i rezervimeve për bio. Rezervim me datë, pa telefonata.")}</p></div></header>
+    app.innerHTML = `<header class="hero hero--page"><div class="wrap"><div class="top"><a class="top-login" href="${withLang("?panel")}">${T("Kyçu / Regjistrohu")}</a></div><div class="avatar" aria-hidden="true">R</div><h1>${T("Rent a Car dhe qira ditore")}</h1><p>${T("Linku yt i rezervimeve për bio. Rezervim me datë, pa telefonata.")}</p></div></header>
       <main class="main"><div class="wrap">
       <section class="card home-cta"><a class="btn" href="${withLang("?panel")}">${T("Kyçu / Regjistrohu")}</a></section>
       <section class="card"><h2>${T("Si funksionon")}</h2>
-        <div class="row" style="cursor:default"><span><b>1 · ${T("Shton makinat")}</b><small>${T("Foto (deri 10), çmimi për ditë, kasa dhe karburanti.")}</small></span></div>
-        <div class="row" style="cursor:default"><span><b>2 · ${T("Klienti zgjedh datat")}</b><small>${T("Marrja dhe kthimi. Çmimi total llogaritet vetë dhe makina nuk rezervohet dy herë.")}</small></span></div>
+        <div class="row" style="cursor:default"><span><b>1 · ${T("Shton makinat ose vilat")}</b><small>${T("Foto (deri 10), çmimi për ditë ose natë dhe të dhënat e njësisë.")}</small></span></div>
+        <div class="row" style="cursor:default"><span><b>2 · ${T("Klienti zgjedh datat")}</b><small>${T("Datat e marrjes dhe kthimit ose të qëndrimit. Çmimi total llogaritet vetë dhe asnjë njësi nuk rezervohet dy herë.")}</small></span></div>
         <div class="row" style="cursor:default"><span><b>3 · ${T("Ti aprovon me WhatsApp")}</b><small>${T("Çdo kërkesë vjen \"Në pritje\"; e aprovon me një klik.")}</small></span></div></section>
       </div></main>`;
   }
