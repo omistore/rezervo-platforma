@@ -1,6 +1,19 @@
 // Gjuhët. Teksti shqip është çelësi: T("Kyçu"). Rreshti: "shqip": ["english", "türkçe"].
 (function () {
   const D = {
+    "Ndihmë": ["Help", "Yardım"],
+    "Më shumë": ["More", "Daha fazla"],
+    "Menyja": ["Menu", "Menü"],
+    "Presin aprovimin": ["Awaiting approval", "Onay bekleyenler"],
+    "Kërkesa për ditët tjera": ["Requests for other days", "Diğer günlerin talepleri"],
+    "Të gjitha": ["All", "Tümü"],
+    "Të kaluara": ["Past", "Geçmiş"],
+    "Këtu nuk ka rezervime të ardhshme.": ["No upcoming bookings here.", "Burada yaklaşan randevu yok."],
+    "Emri, koha dhe çmimi": ["Name, duration and price", "Ad, süre ve fiyat"],
+    "Ditët e punës, pushimet, adresa dhe Instagrami": ["Working days, days off, address and Instagram", "Çalışma günleri, izinler, adres ve Instagram"],
+    "Orë që nuk je i lirë": ["Times you are not available", "Müsait olmadığın saatler"],
+    "Emri, fotoja, dizajni dhe linku": ["Name, photo, design and link", "Ad, fotoğraf, tasarım ve bağlantı"],
+    "Na shkruaj për çdo problem": ["Write to us about any problem", "Her sorun için bize yaz"],
     "Shumë rezervime për pak kohë. Provo më vonë.": ["Too many bookings in a short time. Try again later.", "Kısa sürede çok fazla randevu. Daha sonra dene."],
     "Shumë regjistrime për pak kohë. Provo më vonë.": ["Too many sign-ups in a short time. Try again later.", "Kısa sürede çok fazla kayıt. Daha sonra dene."],
     "Ruaj dizajnin": ["Save design", "Tasarımı kaydet"],
@@ -317,6 +330,19 @@
     "Ora e mbarimit duhet të jetë pas fillimit.": ["The end time must be after the start.", "Bitiş saati başlangıçtan sonra olmalı."]
   };
   const DE = {
+    "Ndihmë": "Hilfe",
+    "Më shumë": "Mehr",
+    "Menyja": "Menü",
+    "Presin aprovimin": "Warten auf Bestätigung",
+    "Kërkesa për ditët tjera": "Anfragen für andere Tage",
+    "Të gjitha": "Alle",
+    "Të kaluara": "Vergangen",
+    "Këtu nuk ka rezervime të ardhshme.": "Hier gibt es keine kommenden Buchungen.",
+    "Emri, koha dhe çmimi": "Name, Dauer und Preis",
+    "Ditët e punës, pushimet, adresa dhe Instagrami": "Arbeitstage, freie Tage, Adresse und Instagram",
+    "Orë që nuk je i lirë": "Zeiten, in denen du nicht frei bist",
+    "Emri, fotoja, dizajni dhe linku": "Name, Foto, Design und Link",
+    "Na shkruaj për çdo problem": "Schreib uns bei jedem Problem",
     "Shumë rezervime për pak kohë. Provo më vonë.": "Zu viele Buchungen in kurzer Zeit. Versuche es später.",
     "Shumë regjistrime për pak kohë. Provo më vonë.": "Zu viele Registrierungen in kurzer Zeit. Versuche es später.",
     "Ruaj dizajnin": "Design speichern",

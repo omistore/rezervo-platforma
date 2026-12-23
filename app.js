@@ -564,6 +564,18 @@
   };
   // Lista e njoftimeve qëndron lart te paneli: rezervimet e fundit dhe para sa kohe janë bërë.
   let notifOpen = false, notifFresh = [];
+  // Zgjedhjet e panelit që mbahen pas çdo rifreskimi.
+  let panelFilter = "pending", openSvc = null, calKeep = null;
+  const showFilter = () => {
+    app.querySelectorAll("[data-filter]").forEach(el => el.setAttribute("aria-pressed", el.dataset.filter === panelFilter));
+    app.querySelectorAll("[data-flist]").forEach(el => el.hidden = el.dataset.flist !== panelFilter);
+  };
+  const NAV = {
+    seca: svg('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400"/>'),
+    secb: svg('<path d="M4 13 6.500 5h11L20 13v6H4zM4 13h5l1 2.500h4l1-2.500h5"/>'), cal: CALENDAR, more: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+    fs: svg('<path d="M4 4h8l8 8-8 8-8-8zM8.500 8.500h.01"/>'), fh: CLOCK, fb: svg('<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>'),
+    prof: svg('<circle cx="12" cy="8.500" r="3.800"/><path d="M4.500 20c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500"/>'), chat: svg('<path d="M4 5h16v11H10l-4 4v-4H4z"/>')
+  };
   // Data dhe ora kur ka ardhur njoftimi.
   const came = iso => {
     const d = new Date(iso);
@@ -588,7 +600,7 @@
       if (notifOpen) writeSeen(b.slug, seen.concat(notifFresh));
       checkNew(b);
     };
-    box.querySelectorAll("[data-notif]").forEach(el => el.onclick = () => app.querySelector('[data-go="secb"]').click());
+    box.querySelectorAll("[data-notif]").forEach(el => el.onclick = () => { panelFilter = "all"; showFilter(); app.querySelector('[data-go="secb"]').click(); });
     const unheard = fresh.filter(x => !alerted.has(x.id));
     if (!unheard.length) return;
     unheard.forEach(x => alerted.add(x.id));
@@ -626,11 +638,13 @@
       + (igUser(x.instagram) ? `<small>📷 <a class="tel" target="_blank" rel="noopener" href="https://www.instagram.com/${esc(igUser(x.instagram))}/">@${esc(igUser(x.instagram))}</a></small>` : "");
     const bookingRow = x => {
       const st = STATUS[x.status] ? x.status : "pending", id = esc(x.id);
-      const actions = `<span class="acts">${st === "pending" ? `<button type="button" class="chip ok" data-ok="${id}" title="${T("Aprovon rezervimin; klienti nuk njoftohet vetë.")}">${T("Aprovo")}</button>` : ""}
+      const pend = st === "pending";
+      const waBtn = st === "cancelled" ? (x.phone ? `<a class="chip" target="_blank" rel="noopener" href="${esc(waUrl(x))}">WhatsApp</a>` : "")
+        : `<a class="chip wa${pend ? " main-act" : ""}" target="_blank" rel="noopener" data-conf="${id}" title="${pend ? T("Aprovon rezervimin dhe hap WhatsApp-in me mesazhin gati.") : T("Hap WhatsApp-in me mesazhin e konfirmimit gati.")}" href="${esc(waUrl({ ...x, status: "approved" }))}">${pend ? "✓ " + T("Aprovo me WhatsApp") : T("Dërgo konfirmimin në WhatsApp (opsionale)")}</a>`;
+      const actions = `<span class="acts">${waBtn}
+        ${pend ? `<button type="button" class="chip ok" data-ok="${id}" title="${T("Aprovon rezervimin; klienti nuk njoftohet vetë.")}">${T("Aprovo")}</button>` : ""}
         ${st === "cancelled" ? `<button type="button" class="chip ok" data-back="${id}" title="${T("Kthen rezervimin në pritje.")}">${T("Rikthe")}</button>` : `<button type="button" class="chip no" data-no="${id}" title="${T("Anulon rezervimin; ora ose datat lirohen.")}">${T("Anulo")}</button>`}
-        <button type="button" class="chip" data-delb="${id}" title="${T("Fshin rezervimin përgjithmonë.")}">${T("Fshij")}</button>
-        ${st === "cancelled" ? (x.phone ? `<a class="chip" target="_blank" rel="noopener" href="${esc(waUrl(x))}">WhatsApp</a>` : "")
-          : `<a class="chip wa" target="_blank" rel="noopener" data-conf="${id}" title="${st === "pending" ? T("Aprovon rezervimin dhe hap WhatsApp-in me mesazhin gati.") : T("Hap WhatsApp-in me mesazhin e konfirmimit gati.")}" href="${esc(waUrl({ ...x, status: "approved" }))}">${st === "pending" ? "✓ " + T("Aprovo me WhatsApp") : T("Dërgo konfirmimin në WhatsApp (opsionale)")}</a>`}</span>`;
+        <details class="more-acts"><summary aria-label="${T("Më shumë")}">⋯</summary><button type="button" class="chip no" data-delb="${id}" title="${T("Fshin rezervimin përgjithmonë.")}">${T("Fshij")}</button></details></span>`;
       return `<div class="row bk ${st}"><span><b>${esc(nice(x.date))} · ${hm(x.start)}</b>
         <small>${esc(x.client)} — ${esc(x.service)}</small>${phoneLink(x)}</span><em class="badge">${x.is_demo ? T("Shembull") + " · " : ""}${T(STATUS[st])}</em>
         ${actions}</div>`;
@@ -646,18 +660,33 @@
 
     // Sa rezervime ka për sot (pa të anuluarat).
     const todays = list.filter(x => x.date === today());
-    const todayCount = todays.filter(x => x.status !== "cancelled").length;
+    const isPend = x => (STATUS[x.status] ? x.status : "pending") === "pending";
+    const todayPend = todays.filter(isPend), nextPend = list.filter(x => isPend(x) && x.date > today()), pendCount = todayPend.length + nextPend.length;
+    // Rezervimet: ato që vijnë janë të parat; të kaluarat poshtë, më e reja e para.
+    const bookingList = pick => {
+      const l = list.filter(pick), next = l.filter(x => x.date >= today()), past = l.filter(x => x.date < today()).reverse();
+      return (next.length ? next.map(bookingRow).join("") : `<p class="hint">${T(list.length ? "Këtu nuk ka rezervime të ardhshme." : "Ende asnjë rezervim.")}</p>`)
+        + (past.length ? `<h3 class="sub">${T("Të kaluara")} <b class="count quiet">${past.length}</b></h3>` + past.map(bookingRow).join("") : "");
+    };
+    const FILTERS = [["pending", "Në pritje", isPend], ["approved", "Aprovuar", x => x.status === "approved"], ["all", "Të gjitha", () => true]];
 
     app.innerHTML = hero(esc(b.name), left === null ? T("Paneli i biznesit") : left < 0 ? T("Abonimi ka skaduar") : T("Ditë të mbetura") + ": " + left, b.name, b.photo) +
-      `<main class="main"><div class="wrap">
+      `<main class="main panelx"><div class="wrap">
       ${left !== null && left < 0 ? `<section class="card"><div class="err">${T("Klientët nuk mund të rezervojnë derisa të paguhet abonimi (13€ në muaj).")}</div></section>` : ""}
       ${left !== null && left <= 7 && window.CONFIG.BANK_IBAN ? `<section class="card"><h2>${T("Paguaj me bankë")}</h2>
         ${[["Marrësi", window.CONFIG.BANK_NAME || "—"], ["IBAN", window.CONFIG.BANK_IBAN || "—"], ["Shuma", "13 €"], ["Përshkrimi", b.name + " " + b.phone]].map(([k, v]) => `<div class="row"><span><small>${T(k)}</small><b>${esc(v)}</b></span></div>`).join("")}
         <p class="hint">${T("Abonimi aktivizohet pasi të arrijë pagesa në bankë.")}</p></section>` : left !== null && left <= 7 ? `<section class="card"><h2>${T("Rinovo abonimin")}</h2><p class="hint">${T("Shkruaji adminit te Ndihmë dhe ai të dërgon llogarinë bankare për pagesën (13€ në muaj).")}</p><button type="button" class="btn" data-go="chat">${T("Hap Ndihmë")}</button></section>` : ""}
       ${b.blocked ? `<section class="card"><div class="err">${T("Llogaria është ndalur. Kontakto platformën.")}</div></section>` : b.approved === false ? `<section class="card"><p class="hint center">${T("Biznesi pret miratimin. Klientët do të mund të rezervojnë pasi të miratohet.")}</p></section>` : ""}
       <section id="notifs"></section>
-      <nav class="jump">${[["seca", "Agjenda sot"], ["secb", "Rezervimet"], ["cal", "Kalendari"], ["fs", "Shërbimet"], ["fh", "Orari"], ["fb", "Blloko orar"], ["chat", "Ndihmë"], ["prof", "Profili"]].map(([id, t]) => `<button type="button" class="chip" data-go="${id}">${T(t)}${id === "secb" && todayCount ? ` <b class="count">${todayCount}</b>` : ""}${id === "chat" && chatUnread ? ` <b class="count" id="chatbadge">${chatUnread}</b>` : ""}</button>`).join("")}</nav>
-      <section data-page="seca" class="card" id="seca"><h2>${T("Agjenda sot")}</h2><p class="hint">${esc(nice(today()))} ${today().slice(0, 4)}</p><button type="button" class="btn alt" id="notif">🔔 ${T(notifyOn ? "Njoftimet janë aktive · Provo" : "Aktivizo njoftimet")}</button><p class="hint" id="notifmsg">${T("Njoftimet vijnë sa kohë paneli është i hapur.")}</p>${agenda.length ? agenda.map(agendaRow).join("") : `<p class="hint">${T("Nuk ka termine të aprovuara për sot.")}</p>`}</section>
+      <nav class="pnav" aria-label="${T("Menyja")}">${[["seca", "Sot"], ["secb", "Rezervimet"], ["cal", "Kalendari"], ["more", "Më shumë"]].map(([id, t]) => `<button type="button" data-go="${id}"><i aria-hidden="true">${NAV[id]}</i><span>${T(t)}</span>${id === "secb" && pendCount ? `<b class="count">${pendCount}</b>` : ""}${id === "more" && chatUnread ? `<b class="count" data-chatbadge>${chatUnread}</b>` : ""}</button>`).join("")}</nav>
+      <button type="button" class="pback" id="pback" data-go="more" hidden>‹ ${T("Më shumë")}</button>
+      <section data-page="more" class="card pmore" id="more"><h2>${T("Më shumë")}</h2>${[["fs", "Shërbimet", "Emri, koha dhe çmimi"], ["fh", "Orari", "Ditët e punës, pushimet, adresa dhe Instagrami"], ["fb", "Blloko orar", "Orë që nuk je i lirë"], ["prof", "Profili", "Emri, fotoja, dizajni dhe linku"], ["chat", "Ndihmë", "Na shkruaj për çdo problem"]].map(([id, t, d]) => `<button type="button" class="mrow" data-go="${id}"><i aria-hidden="true">${NAV[id]}</i><span><b>${T(t)}</b><small>${T(d)}</small></span>${id === "chat" && chatUnread ? `<b class="count" data-chatbadge>${chatUnread}</b>` : ""}<em aria-hidden="true">›</em></button>`).join("")}</section>
+      <section data-page="seca" class="card" id="seca"><p class="hint">${esc(nice(today()))} ${today().slice(0, 4)}</p>
+        ${todayPend.length ? `<h2>${T("Presin aprovimin")} <b class="count">${todayPend.length}</b></h2>${todayPend.map(bookingRow).join("")}` : ""}
+        ${nextPend.length ? `<button type="button" class="btn alt" id="nextpend">${T("Kërkesa për ditët tjera")}: ${nextPend.length}</button>` : ""}
+        ${todayPend.length ? `<h3 class="sub">${T("Agjenda sot")}</h3>` : `<h2>${T("Agjenda sot")}</h2>`}
+        ${agenda.length ? agenda.map(agendaRow).join("") : `<p class="hint">${T("Nuk ka termine të aprovuara për sot.")}</p>`}
+        <div class="notif-box"><button type="button" class="btn alt" id="notif">🔔 ${T(notifyOn ? "Njoftimet janë aktive · Provo" : "Aktivizo njoftimet")}</button><p class="hint" id="notifmsg">${T("Njoftimet vijnë sa kohë paneli është i hapur.")}</p></div></section>
 
       <section data-page="prof" class="card identity-card"><h2>${T("Identiteti i biznesit")}</h2>
         <div class="identity-profile">
@@ -685,22 +714,24 @@
         <form id="chatform" class="chat-form"><textarea id="chatmsg" rows="2" maxlength="1000" placeholder="${T("Shkruaj problemin...")}"></textarea><label class="chip chat-photo" title="${T("Ngarko foto")}">${T("Foto")}<input type="file" id="chatfile" accept="image/*" hidden></label><button class="btn" id="chatsend">${T("Dërgo")}</button></form><div class="err" id="chaterr" role="alert"></div></section>
       <section data-page="cal" class="card" id="cal"><h2>${T("Kalendari")}</h2><p class="hint">${T("Prek një ditë për të parë terminet.")}</p><div class="cal-nav"><button type="button" class="chip" id="calprev" aria-label="‹">‹</button><b id="caltitle"></b><button type="button" class="chip" id="calnext" aria-label="›">›</button></div><div class="cal-grid" id="calgrid"></div>
         <p class="hint cal-legend"><i class="cal-key free"></i>${T("E lirë")} <i class="cal-key busy"></i>${T("E zënë")} <i class="cal-key off"></i>${T("Pushim")}</p><div id="caldet"></div></section>
-      <section data-page="secb" class="card" id="secb"><h2>${T("Rezervimet")}</h2>${demoBookings ? `<p class="hint">${T("Këto janë rezervime shembull. Detajet e klientëve nuk shfaqen; në demo disa orare mund të duken të zëna.")}</p><button type="button" class="btn alt" id="cleardemo">${T("Hiq rezervimet shembull")}</button>` : ""}<h3 class="sub">${T("Sot")} <b class="count">${todayCount}</b></h3>${todays.length ? todays.map(bookingRow).join("") : `<p class="hint">${T("Sot nuk ka rezervime.")}</p>`}
-        <h3 class="sub">${T("Të gjitha rezervimet")} <b class="count">${list.length}</b></h3>${list.length ? list.map(bookingRow).join("") : `<p class="hint">${T("Ende asnjë rezervim.")}</p>`}</section>
+      <section data-page="secb" class="card" id="secb"><h2>${T("Rezervimet")}</h2>${demoBookings ? `<p class="hint">${T("Këto janë rezervime shembull. Detajet e klientëve nuk shfaqen; në demo disa orare mund të duken të zëna.")}</p><button type="button" class="btn alt" id="cleardemo">${T("Hiq rezervimet shembull")}</button>` : ""}
+        <div class="pfilter" role="group" aria-label="${T("Rezervimet")}">${FILTERS.map(([id, t]) => `<button type="button" data-filter="${id}">${T(t)}</button>`).join("")}</div>
+        ${FILTERS.map(([id, , pick]) => `<div data-flist="${id}" hidden>${bookingList(pick)}</div>`).join("")}</section>
 
-      <form data-page="fs" class="card" id="fs"><h2>${T("Shërbimet dhe çmimet")}</h2><p class="hint">${T("Platforma nuk merr pagesë nga klientët; biznesi i cakton çmimet e shërbimeve dhe paguan abonimin.")}</p>${b.services.map((s, i) => `<div class="service-edit">
+      <form data-page="fs" class="card" id="fs"><h2>${T("Shërbimet dhe çmimet")}</h2><p class="hint">${T("Platforma nuk merr pagesë nga klientët; biznesi i cakton çmimet e shërbimeve dhe paguan abonimin.")}</p>${b.services.map((s, i) => `<details class="svc" data-svc="${esc(s.id)}"${openSvc === s.id ? " open" : ""}><summary><i class="ico">${ICONS[iconOf(s, i, b.slug)][1]}</i><span><b>${esc(nameOf(s))}</b><small>${+s.dur} ${T("min")}</small></span><strong>${s.price === null || s.price === undefined || s.price === "" ? "" : esc(s.price) + esc(cur.trim())}</strong></summary><div class="service-edit">
         <input data-service-name="${esc(s.id)}" value="${esc(nameOf(s))}" maxlength="60" aria-label="${T("Emri i shërbimit")}">
         ${iconPicker(iconOf(s, i, b.slug), s.id)}
         <label class="dur-field">${T("Kohëzgjatja (minuta)")}<input data-service-dur="${esc(s.id)}" type="number" min="15" max="480" step="15" value="${+s.dur}"></label>
         <label class="dur-field">${T("Çmimi (opsional)")} ${cur.trim()}<input data-service-price="${esc(s.id)}" type="number" min="0" step="0.5" value="${s.price === null || s.price === undefined ? "" : esc(s.price)}" placeholder="${T("p.sh.")} 10"></label>
         <label class="service-detail-field">${T("Detajet e shërbimit (opsionale)")}<textarea data-service-description="${esc(s.id)}" maxlength="300" rows="2" placeholder="${T("Përshkruaj çfarë përfshihet")}">${esc(s.description || "")}</textarea></label>
         <div class="service-actions"><button type="button" class="chip service-save" data-eds="${esc(s.id)}">${T("Ruaj")}</button><button type="button" class="chip service-delete" data-dels="${esc(s.id)}">${T("Fshij")}</button></div>
-      </div>`).join("")}
+      </div></details>`).join("")}
+        <details class="svc svc-new"${b.services.length ? "" : " open"}><summary><b>+ ${T("Shto shërbimin")}</b></summary><div class="svc-body">
         <input id="sn" placeholder="${T("Emri i shërbimit")}" required maxlength="60">
         ${iconPicker("star", "new")}
         <label class="service-detail-field">${T("Detajet e shërbimit (opsionale)")}<textarea id="sdesc" maxlength="300" rows="2" placeholder="${T("Përshkruaj çfarë përfshihet")}"></textarea></label>
         <div class="two"><label class="dur-field">${T("Kohëzgjatja (minuta)")}<input id="sd" type="number" min="15" max="480" step="15" placeholder="${T("p.sh.")} 30" required></label><label class="dur-field">${T("Çmimi (opsional)")} ${cur.trim()}<input id="sp" type="number" min="0" step="0.5" placeholder="${T("p.sh.")} 10"></label></div>
-        <button class="btn">${T("Shto shërbimin")}</button></form>
+        <button class="btn">${T("Shto shërbimin")}</button></div></details></form>
 
       <form data-page="fh" class="card" id="fh"><h2>${T("Orari dhe të dhënat")}</h2>
         ${[1, 2, 3, 4, 5, 6, 0].map(d => { const h = b.hours[d]; return `<div class="hrow"><label><input type="checkbox" id="on${d}" ${h ? "checked" : ""}> ${DN[d]}</label>
@@ -728,7 +759,7 @@
         <button class="btn">${T("Blloko")}</button>
         ${blocks.map(x => `<div class="row"><span><b>${esc(nice(x.date))}</b><small>${hm(x.start)} – ${hm(x.start + x.dur)}</small></span><button type="button" class="chip" data-delb="${esc(x.id)}">${T("Fshij")}</button></div>`).join("")}</form>
       <button data-page="fh" class="btn" id="saveall" form="fh">${T("Ruaj të gjitha ndryshimet")}</button>
-      <button class="btn alt" id="out">${T("Dil")}</button><div class="err center" id="err"></div>${note}</div></main>`;
+      <button data-page="more" class="btn alt" id="out">${T("Dil")}</button><div class="err center" id="err"></div>${note}</div></main>`;
 
     const run = async (fn, args) => {
       try {
@@ -776,7 +807,7 @@
       if (on) systemNotify(T("Kështu do të duket njoftimi."));
     };
     $("out").onclick = async () => {
-      notifOpen = false; document.title = baseTitle; try { await api("logout", { p_token: getT() }); } catch (e) {} sessionStorage.removeItem(TK); auth(); };
+      notifOpen = false; panelFilter = "pending"; openSvc = calKeep = null; try { sessionStorage.removeItem("rez_page"); } catch (e) {} document.title = baseTitle; try { await api("logout", { p_token: getT() }); } catch (e) {} sessionStorage.removeItem(TK); auth(); };
     if ($("cleardemo")) $("cleardemo").onclick = () => confirm(T("T'i fshij të gjitha rezervimet shembull?")) && run("clear_demo_bookings", {});
     // Çdo seksion është faqe më vete; faqja e zgjedhur mbahet mend edhe pas rifreskimit.
     // Biseda me adminin e platformës.
@@ -790,7 +821,7 @@
         box.innerHTML = r.messages.length ? r.messages.map(m => `<div class="msg ${m.from_admin ? "in" : "out"}">${m.image ? `<img class="chat-img" src="${esc(m.image)}" alt="">` : ""}${m.body ? `<span>${esc(m.body)}</span>` : ""}<small>${m.from_admin ? T("Rezervation") + " · " : ""}${esc(fmtAt(m.at))}</small></div>`).join("") : `<p class="hint">${T("Ende nuk ka mesazhe.")}</p>`;
         box.querySelectorAll(".chat-img").forEach(i => i.onclick = () => i.classList.toggle("big"));
         if (stick) box.scrollTop = box.scrollHeight;
-        const bd = $("chatbadge"); if (bd) bd.remove();
+        app.querySelectorAll("[data-chatbadge]").forEach(x => x.remove());
       } catch (e) { box.innerHTML = `<p class="hint">${T("Mesazhet nuk u ngarkuan.")}</p>`; }
       clearInterval(chatTimer);
       chatTimer = setInterval(() => { if (!document.hidden && $("chatthread") && !$("chat").hidden) loadChat(false); else if (!$("chatthread")) clearInterval(chatTimer); }, 5000);
@@ -822,16 +853,37 @@
     const showPage = id => {
       try { sessionStorage.setItem("rez_page", id); } catch (e) {}
       app.querySelectorAll("[data-page]").forEach(el => el.hidden = el.dataset.page !== id);
-      app.querySelectorAll("[data-go]").forEach(el => el.setAttribute("aria-pressed", el.dataset.go === id));
+      const sub = ["fs", "fh", "fb", "prof", "chat"].includes(id);
+      app.querySelectorAll(".pnav [data-go]").forEach(el => el.setAttribute("aria-pressed", el.dataset.go === (sub ? "more" : id)));
+      $("pback").hidden = !sub;
+      app.querySelector(".panelx").dataset.at = id;
       if (id === "chat") loadChat(true);
     };
-    app.querySelectorAll("[data-go]").forEach(el => el.onclick = () => showPage(el.dataset.go));
+    app.querySelectorAll("[data-go]").forEach(el => el.onclick = () => { showPage(el.dataset.go); scrollTo(0, 0); });
+    app.querySelectorAll("[data-filter]").forEach(el => el.onclick = () => { panelFilter = el.dataset.filter; showFilter(); });
+    showFilter();
+    if ($("nextpend")) $("nextpend").onclick = () => { panelFilter = "pending"; showFilter(); showPage("secb"); scrollTo(0, 0); };
+    app.querySelectorAll("[data-svc]").forEach(el => el.ontoggle = () => { if (el.open) openSvc = el.dataset.svc; else if (openSvc === el.dataset.svc) openSvc = null; });
+    // Një fushë e pavlefshme brenda një shërbimi të mbyllur duhet të hapet, që shfletuesi ta tregojë gabimin.
+    $("fs").addEventListener("invalid", e => { const d = e.target.closest("details.svc"); if (d) d.open = true; }, true);
     showPage(sessionStorage.getItem("rez_page") || "seca");
+    const bindActs = root => {
+      root.querySelectorAll("[data-back]").forEach(el => el.onclick = () => run("set_status", { p_id: el.dataset.back, p_status: "pending" }));
+      root.querySelectorAll("[data-ok]").forEach(el => el.onclick = () => run("set_status", { p_id: el.dataset.ok, p_status: "approved" }));
+      // Konfirmimi është opsional. Nëse termini ishte në pritje, dërgimi e aprovon edhe atë.
+      root.querySelectorAll("[data-conf]").forEach(el => el.onclick = () => {
+        const x = list.find(y => y.id === el.dataset.conf);
+        if (x && x.status !== "approved") toast(T("Rezervimi u aprovua · po hapet WhatsApp"));
+        if (x && x.status !== "approved") setTimeout(() => run("set_status", { p_id: x.id, p_status: "approved" }), 0);
+      });
+      root.querySelectorAll("[data-no]").forEach(el => el.onclick = () => confirm(T("Ta anuloj rezervimin?")) && run("set_status", { p_id: el.dataset.no, p_status: "cancelled" }));
+      root.querySelectorAll("[data-delb]").forEach(el => el.onclick = () => confirm(T("Ta fshij?")) && run("delete_booking", { p_id: el.dataset.delb }));
+    };
     // Kalendari: 4 javë; ngjyra sipas rezervimeve të ditës; prek një ditë për detaje.
     (() => {
       const box = $("calgrid"), det = $("caldet"); if (!box) return;
       const t0 = today();
-      let sel = t0, ym = [+t0.slice(0, 4), +t0.slice(5, 7) - 1];
+      let sel = calKeep || t0, ym = [+sel.slice(0, 4), +sel.slice(5, 7) - 1];
       const monthCells = () => { const first = new Date(ym[0], ym[1], 1, 12), n = new Date(ym[0], ym[1] + 1, 0, 12).getDate(), lead = (first.getDay() + 6) % 7, total = Math.ceil((lead + n) / 7) * 7;
         return [...Array(total)].map((_, i) => { const d = new Date(first); d.setDate(1 - lead + i); return d.toLocaleDateString("sv"); }); };
       const info = s => { const dow = new Date(s + "T12:00").getDay(), bk = list.filter(x => x.date === s && x.status !== "cancelled");
@@ -844,24 +896,16 @@
         const i = info(sel), all = list.filter(x => x.date === sel && x.kind !== "block").sort((a, c) => a.start - c.start);
         det.innerHTML = `<h3>${esc(nice(sel))} ${sel.slice(0, 4)}</h3>` + (i.off ? `<p class="hint">${T("Pushim")}</p>` : "")
           + i.bl.map(x => `<p class="hint">⛔ ${hm(x.start)} – ${hm(x.start + x.dur)}</p>`).join("")
-          + (all.length ? all.map(x => { const st = STATUS[x.status] ? x.status : "pending"; return `<div class="row bk ${st}"><span><b>${hm(x.start)} – ${hm(x.start + x.dur)}</b><small><strong class="cal-who">${esc(x.client)}</strong> — ${esc(x.service)}</small>${x.phone ? `<small>📞 <a class="tel" target="_blank" rel="noopener" href="${esc(waUrl(x))}">${esc(x.phone)}</a></small>` : ""}${igUser(x.instagram) ? `<small>📷 <a class="tel" target="_blank" rel="noopener" href="https://www.instagram.com/${esc(igUser(x.instagram))}/">@${esc(igUser(x.instagram))}</a></small>` : ""}</span><em class="badge">${x.is_demo ? T("Shembull") + " · " : ""}${T(STATUS[st])}</em></div>`; }).join("") : i.off ? "" : `<p class="hint">${T("Asnjë rezervim këtë ditë.")}</p>`);
-        box.querySelectorAll("[data-cal]").forEach(el => el.onclick = () => { sel = el.dataset.cal; draw(); });
+          + (all.length ? all.map(bookingRow).join("") : i.off ? "" : `<p class="hint">${T("Asnjë rezervim këtë ditë.")}</p>`);
+        bindActs(det);
+        box.querySelectorAll("[data-cal]").forEach(el => el.onclick = () => { sel = calKeep = el.dataset.cal; draw(); });
       };
       const move = k => { ym = [ym[0] + Math.floor((ym[1] + k) / 12), (ym[1] + k + 12) % 12]; draw(); };
       $("calprev").onclick = () => move(-1); $("calnext").onclick = () => move(1);
       draw();
     })();
     checkNew(b);
-    app.querySelectorAll("[data-back]").forEach(el => el.onclick = () => run("set_status", { p_id: el.dataset.back, p_status: "pending" }));
-    app.querySelectorAll("[data-ok]").forEach(el => el.onclick = () => run("set_status", { p_id: el.dataset.ok, p_status: "approved" }));
-    // Konfirmimi është opsional. Nëse termini ishte në pritje, dërgimi e aprovon edhe atë.
-    app.querySelectorAll("[data-conf]").forEach(el => el.onclick = () => {
-      const x = list.find(y => y.id === el.dataset.conf);
-      if (x && x.status !== "approved") toast(T("Rezervimi u aprovua · po hapet WhatsApp"));
-      if (x && x.status !== "approved") setTimeout(() => run("set_status", { p_id: x.id, p_status: "approved" }), 0);
-    });
-    app.querySelectorAll("[data-no]").forEach(el => el.onclick = () => confirm(T("Ta anuloj rezervimin?")) && run("set_status", { p_id: el.dataset.no, p_status: "cancelled" }));
-    app.querySelectorAll("[data-delb]").forEach(el => el.onclick = () => confirm(T("Ta fshij?")) && run("delete_booking", { p_id: el.dataset.delb }));
+    bindActs(app);
     app.querySelectorAll("[data-dels]").forEach(el => el.onclick = () => confirm(T("Ta fshij shërbimin?")) && run("delete_service", { p_id: el.dataset.dels }));
     // Ditët e pushimit ruhen si 2027-01-31, por shfaqen si "31 janar 2027".
     const offDays = () => $("cl").value.split(",").map(s => s.trim()).filter(Boolean);
