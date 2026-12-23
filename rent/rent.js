@@ -251,7 +251,7 @@
   async function panel() {
     const tok = () => localStorage.getItem(TKEY), PH = {};
     if (!tok()) return auth();
-    let page = sessionStorage.getItem("rent_page") || "today", chatUnread = 0, chatTimer = 0, editCar = null, chatImg = null, calSel = todayS(), calYM = [+todayS().slice(0, 4), +todayS().slice(5, 7) - 1];
+    let page = sessionStorage.getItem("rent_page") || "today", bkFilter = "pending", openCar = null, chatUnread = 0, chatTimer = 0, editCar = null, chatImg = null, calSel = todayS(), calYM = [+todayS().slice(0, 4), +todayS().slice(5, 7) - 1];
     const refresh = async () => { STORE = await api("rent_owner_data", { p_token: tok() }); STORE.cars.forEach(c => { c.price = +c.price; if (PH[c.id]) c.photos = PH[c.id]; }); CUR_SLUG = STORE.slug; CUR_PHOTO = STORE.photo || null; CUR_NAME = STORE.name; document.documentElement.dataset.rtheme = STORE.theme || "graphite"; };
     /* ---------- Njoftimi për rezervim të ri (punon sa paneli është i hapur) ---------- */
     const baseTitle = document.title.replace(/^\(\d+\) /, ""), alerted = new Set(), pad2 = n => String(n).padStart(2, "0");
@@ -283,7 +283,7 @@
       box.innerHTML = `<button type="button" id="notifhead" aria-expanded="${notifOpen}"><span>🔔 ${T("Njoftimet")}</span>${count ? `<b class="count">${count}</b>` : ""}<small>${list.length ? esc(came(list[0].created_at)) : ""}</small><i aria-hidden="true">${notifOpen ? "▲" : "▼"}</i></button>` +
         (notifOpen ? `<div class="nlist">${list.length ? list.map(x => `<button type="button" class="row${notifFresh.includes(x.id) ? " fresh" : ""}" data-notif="${esc(x.id)}"><span><b>${esc(x.client)} — ${esc(cn(x.carId))}</b><small>${esc(nice(x.from))} → ${esc(nice(x.to))}</small><small class="when">${esc(came(x.created_at))}</small></span></button>`).join("") : `<p class="hint">${T("Ende asnjë rezervim.")}</p>`}</div>` : "");
       $("notifhead").onclick = () => { notifOpen = !notifOpen; notifFresh = notifOpen ? fresh.map(x => x.id) : []; if (notifOpen) writeSeen(b.slug, seen.concat(notifFresh)); checkNew(); };
-      box.querySelectorAll("[data-notif]").forEach(el => el.onclick = () => { const g = app.querySelector('[data-go="bk"]'); if (g) g.click(); });
+      box.querySelectorAll("[data-notif]").forEach(el => el.onclick = () => { const g = app.querySelector('[data-go="bk"]'); bkFilter = "all"; if (g) g.click(); });
       const unheard = fresh.filter(x => !alerted.has(x.id));
       if (!unheard.length) return;
       unheard.forEach(x => alerted.add(x.id));
@@ -306,18 +306,24 @@
       }
       const db = load(); const notifyOn = canNotify() && Notification.permission === "granted";
       const carName = id => (db.cars.find(c => c.id === id) || { name: "—" }).name;
-      const pend = db.bookings.filter(b => b.status === "pending").length;
+      const pend = db.bookings.filter(b => b.status === "pending" && b.to >= todayS()).length;
       if (page !== "chat") { try { chatUnread = +(await api("rent_support_thread", { p_token: tok(), p_mark: false })).unread || 0; } catch (e) { chatUnread = 0; } }
-      const PAGES = [["today", "Sot"], ["bk", "Rezervimet"], ["cars", "Makinat"], ["hrs", "Orari"], ["cal", "Kalendari"], ["blk", "Blloko datat"], ["pay", "Abonimi"], ["chat", "Ndihmë"], ["link", "Profili"]];
+      const NAVI = { today: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>', bk: '<path d="M4 13 6.5 5h11L20 13v6H4zM4 13h5l1 2.5h4l1-2.5h5"/>',
+        cal: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8 3v4M16 3v4"/>', more: '<path d="M4 7h16M4 12h16M4 17h16"/>', cars: '<path d="M5 17H3v-5l2-5.5h11l3 5.5 2 1v4h-2M9 17h6M4 12h15"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
+        hrs: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', blk: '<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>', pay: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10.5h18M7 15h4"/>', chat: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>', link: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1-4 4-5.5 7.5-5.5s6.5 1.5 7.5 5.500"/>' };
+      const navIco = k => `<i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${NAVI[k]}</svg></i>`;
+      const PAGES = [["today", "Sot"], ["bk", "Rezervimet"], ["cal", "Kalendari"], ["more", "Më shumë"]];
+      const MORE = [["cars", "Makinat", "Çmimet, fotot dhe të dhënat"], ["hrs", "Orari", "Marrja, kthimi, pushimet dhe adresa"], ["blk", "Blloko datat", "Servis ose ditë kur makina nuk jepet"], ["link", "Profili", "Emri, fotoja, dizajni dhe linku"], ["pay", "Abonimi", "Pagesa dhe data e skadimit"], ["chat", "Ndihmë", "Na shkruaj për çdo problem"]];
+      const isSub = MORE.some(([id]) => id === page);
       const bkRow = b => {
         const car = db.cars.find(c => c.id === b.carId), n = daysBetween(b.from, b.to), total = car ? n * car.price : 0;
         const msg = `Përshëndetje ${b.client}! Rezervimi juaj për ${carName(b.carId)} (${nice(b.from)} → ${nice(b.to)}) u aprovua. Marrja nga ora ${hm(db.pickup)}, kthimi deri në orën ${hm(db.ret)}. Ju falënderojmë! — ${db.name}`;
         const wa = "https://wa.me/" + waNumber(b.phone) + "?text=" + encodeURIComponent(msg);
         return `<div class="row bk ${b.status}"><span><b>${esc(carName(b.carId))} · ${short(b.from)} → ${short(b.to)}</b><small>${esc(b.client)} · <a class="tel" target="_blank" rel="noopener" href="${esc(wa)}">${esc(b.phone)}</a> · ${n} ${T("ditë")} · ${total}${EUR}</small></span>
           <em class="badge">${b.demo ? T("Shembull") + " · " : ""}${T(STATUS[b.status])}</em>
-          <span class="acts">${b.status === "pending" ? `<a class="chip wa" target="_blank" rel="noopener" data-ok="${esc(b.id)}" title="${T("Aprovon rezervimin dhe hap WhatsApp-in me mesazhin gati.")}" href="${esc(wa)}">✓ ${T("Aprovo me WhatsApp")}</a><button type="button" class="chip ok" data-ok="${esc(b.id)}" title="${T("Aprovon rezervimin; klienti nuk njoftohet vetë.")}">${T("Aprovo")}</button>` : ""}
+          <span class="acts">${b.status === "pending" ? `<a class="chip wa main-act" target="_blank" rel="noopener" data-ok="${esc(b.id)}" title="${T("Aprovon rezervimin dhe hap WhatsApp-in me mesazhin gati.")}" href="${esc(wa)}">✓ ${T("Aprovo me WhatsApp")}</a><button type="button" class="chip ok" data-ok="${esc(b.id)}" title="${T("Aprovon rezervimin; klienti nuk njoftohet vetë.")}">${T("Aprovo")}</button>` : ""}
           ${b.status === "cancelled" ? `<button type="button" class="chip ok" data-back="${esc(b.id)}">${T("Rikthe")}</button>` : `<button type="button" class="chip no" data-no="${esc(b.id)}" title="${T("Anulon rezervimin; ora ose datat lirohen.")}">${T("Anulo")}</button>`}
-          <button type="button" class="chip" data-del="${esc(b.id)}" title="${T("Fshin rezervimin përgjithmonë.")}">${T("Fshij")}</button></span></div>`;
+          <details class="more-acts"><summary aria-label="${T("Më shumë")}">⋯</summary><button type="button" class="chip no" data-del="${esc(b.id)}" title="${T("Fshin rezervimin përgjithmonë.")}">${T("Fshij")}</button></details></span></div>`;
       };
       const sorted = db.bookings.slice().sort((a, b) => a.from.localeCompare(b.from));
       const calendar = () => {
@@ -360,13 +366,20 @@
       const waTo = b => "https://wa.me/" + waNumber(b.phone) + "?text=" + encodeURIComponent("Përshëndetje " + b.client + ", ju kujtojmë rezervimin tuaj për " + carName(b.carId) + " (" + nice(b.from) + " → " + nice(b.to) + "). Marrja nga ora " + hm(db.pickup) + ", kthimi deri në orën " + hm(db.ret) + ". — " + db.name);
       const todayRow = (b, note) => `<div class="row"><span><b>${esc(carName(b.carId))}</b><small>${esc(b.client)} · <a class="tel" target="_blank" rel="noopener" href="${esc(waTo(b))}">${esc(b.phone)}</a> · ${short(b.from)} → ${short(b.to)}</small></span><em class="badge">${note}</em></div>`;
       const group = (title, list, note) => `<h3 class="rent-h3">${title} <b class="count">${list.length}</b></h3>${list.length ? list.map(b => todayRow(b, note)).join("") : `<p class="hint">—</p>`}`;
+      // Kërkesat që presin (jo të kaluarat); te Rezervimet të kaluarat dalin poshtë.
+      const waiting = sorted.filter(b => b.status === "pending" && b.to >= td);
+      const shown = sorted.filter(b => bkFilter === "all" || b.status === bkFilter), coming = shown.filter(b => b.to >= td), gone = shown.filter(b => b.to < td).reverse();
       const body = {
-        today: `<h2>${T("Sot")} · ${esc(nice(td))}</h2><button type="button" class="btn alt" id="notif">🔔 ${T(notifyOn ? "Njoftimet janë aktive · Provo" : "Aktivizo njoftimet")}</button><p class="hint" id="notifmsg">${T("Njoftimet vijnë sa kohë paneli është i hapur.")}</p>
+        today: `<p class="hint">${esc(nice(td))}</p>${waiting.length ? `<h2>${T("Presin aprovimin")} <b class="count">${waiting.length}</b></h2>${waiting.slice(0, 5).map(bkRow).join("")}${waiting.length > 5 ? `<button type="button" class="btn alt" id="allpend">${T("Të gjitha")}: ${waiting.length}</button>` : ""}<h3 class="sub">${T("Sot")}</h3>` : `<h2>${T("Sot")}</h2>`}
           <div class="rent-stats"><div><b>${pick.length}</b><small>${T("Marrje sot")}</small></div><div><b>${ret.length}</b><small>${T("Kthime sot")}</small></div><div><b>${out.length + pick.length}</b><small>${T("Makina jashtë")}</small></div><div><b>${free.length}</b><small>${T("Të lira tani")}</small></div></div>
           ${group(T("Marrjet e sotme"), pick, T("Marrje"))}${group(T("Kthimet e sotme"), ret, T("Kthim"))}${group(T("Jashtë tani"), out, T("Jashtë"))}
-          <h3 class="rent-h3">${T("Të lira tani")} <b class="count">${free.length}</b></h3><p class="hint">${free.length ? free.map(c => esc(c.name)).join(" · ") : "—"}</p>`,
-        bk: `<h2>${T("Rezervimet")}</h2>${sorted.length ? sorted.map(bkRow).join("") : `<p class="hint">${T("Nuk ka rezervime ende.")}</p>`}`,
-        cars: `<h2>${T("Makinat")}</h2>${db.cars.map(c => `<div class="row">${carIco(c)}<span><b>${esc(c.name)}</b><small>${esc(c.year)} · ${esc(c.seats)} ${T("vende")} · ${esc(T(c.gear))} · ${esc(T(c.fuel))}</small></span>
+          <h3 class="rent-h3">${T("Të lira tani")} <b class="count">${free.length}</b></h3><p class="hint">${free.length ? free.map(c => esc(c.name)).join(" · ") : "—"}</p>
+          <div class="notif-box"><button type="button" class="btn alt" id="notif">🔔 ${T(notifyOn ? "Njoftimet janë aktive · Provo" : "Aktivizo njoftimet")}</button><p class="hint" id="notifmsg">${T("Njoftimet vijnë sa kohë paneli është i hapur.")}</p></div>`,
+        more: `<h2>${T("Më shumë")}</h2>${MORE.map(([id, t, d]) => `<button type="button" class="mrow" data-go="${id}">${navIco(id)}<span><b>${T(t)}</b><small>${T(d)}</small></span>${id === "chat" && chatUnread ? `<b class="count">${chatUnread}</b>` : ""}<em aria-hidden="true">›</em></button>`).join("")}`,
+        bk: `<h2>${T("Rezervimet")}</h2><div class="pfilter" role="group" aria-label="${T("Rezervimet")}">${[["pending", "Në pritje"], ["approved", "Aprovuar"], ["all", "Të gjitha"]].map(([id, t]) => `<button type="button" data-filter="${id}" aria-pressed="${id === bkFilter}">${T(t)}</button>`).join("")}</div>
+          ${coming.length ? coming.map(bkRow).join("") : `<p class="hint">${T(sorted.length ? "Këtu nuk ka rezervime të ardhshme." : "Nuk ka rezervime ende.")}</p>`}
+          ${gone.length ? `<h3 class="sub">${T("Të kaluara")} <b class="count quiet">${gone.length}</b></h3>${gone.map(bkRow).join("")}` : ""}`,
+        cars: `<h2>${T("Makinat")}</h2>${db.cars.map(c => `<details class="svc" data-car="${esc(c.id)}"${openCar === c.id || editCar === c.id ? " open" : ""}><summary>${carIco(c)}<span><b>${esc(c.name)}</b><small>${c.active ? "" : T("Joaktive") + " · "}${esc(T(c.gear))} · ${esc(T(c.fuel))}</small></span><strong>${+c.price}€</strong></summary><div class="svc-body"><div class="row"><span><small>${esc(c.year)} · ${esc(c.seats)} ${T("vende")} · ${esc(T(c.gear))} · ${esc(T(c.fuel))}</small></span>
             <label class="dur-field">${T("Çmimi për ditë")} (€)<input data-price="${esc(c.id)}" type="number" min="1" step="1" value="${+c.price}"></label>
             <span class="acts"><button type="button" class="chip" data-editcar="${esc(c.id)}">${T("Ndrysho")}</button><button type="button" class="chip" data-toggle="${esc(c.id)}">${c.active ? T("Çaktivizo") : T("Aktivizo")}</button><button type="button" class="chip no" data-delcar="${esc(c.id)}">${T("Fshij")}</button></span></div>
             ${editCar === c.id ? `<form class="card" data-editform="${esc(c.id)}"><h3 class="rent-h3">${T("Ndrysho makinën")}</h3>
@@ -377,8 +390,8 @@
               <textarea id="ed" rows="2" maxlength="300" placeholder="${T("Detaje (opsionale)")}">${esc(c.description || "")}</textarea>
               <div class="two"><button class="btn" type="submit">${T("Ruaj")}</button><button class="btn alt" type="button" id="editcancel">${T("Anulo")}</button></div></form>` : ""}
             <div class="photo-box"><div class="photo-grid">${(c.photos || []).map((p, i) => `<div class="ph"><img src="${esc(p)}" alt="" data-view="${esc(c.id)}:${i}">${i === 0 ? `<b class="cover">★</b>` : `<button type="button" class="mk" data-cover="${esc(c.id)}:${i}" title="${T("Bëje kryesore")}">☆</button>`}<button type="button" class="rm" data-delph="${esc(c.id)}:${i}" aria-label="${T("Fshij")}">×</button></div>`).join("")}</div>
-              ${(c.photos || []).length < MAXPH ? `<label class="chip photo-add">${T("Shto foto")} (${(c.photos || []).length}/${MAXPH})<input type="file" accept="image/*" multiple hidden data-addph="${esc(c.id)}"></label>` : `<p class="hint">${T("Maksimumi: 10 foto")}</p>`}</div>`).join("")}
-          <form id="addcar" class="card" style="margin-top:10px"><h2>${T("Shto makinë")}</h2>
+              ${(c.photos || []).length < MAXPH ? `<label class="chip photo-add">${T("Shto foto")} (${(c.photos || []).length}/${MAXPH})<input type="file" accept="image/*" multiple hidden data-addph="${esc(c.id)}"></label>` : `<p class="hint">${T("Maksimumi: 10 foto")}</p>`}</div></div></details>`).join("")}
+          <details class="svc svc-new" id="newcar"${db.cars.length ? "" : " open"}><summary><b>+ ${T("Shto makinë")}</b></summary><div class="svc-body"><form id="addcar">
             <input id="cn" placeholder="${T("Modeli (p.sh. Audi A4)")}" maxlength="40" required>
             <div class="two"><input id="cy" type="number" placeholder="${T("Viti")}" min="1990" max="2100" value="2022"><input id="cs" type="number" placeholder="${T("Vende")}" min="1" max="9" value="5"></div>
             <div class="two"><select id="cg"><option>Manual</option><option>Automatik</option></select><select id="cb"><option value="sedan">Sedan</option><option value="hatch">Hatchback</option><option value="suv">SUV</option></select></div>
@@ -386,7 +399,7 @@
             <input id="cp" type="number" placeholder="${T("Çmimi për ditë")} (€)" min="1" required>
             <textarea id="cd" rows="2" maxlength="300" placeholder="${T("Detaje (opsionale)")}"></textarea>
             <label class="chip photo-add" style="display:block;margin:8px 0;text-align:center">${T("Shto foto të makinës")} (${T("deri në")} ${MAXPH}) <input id="cph" type="file" accept="image/*" multiple hidden></label><div id="cphn" class="hint"></div>
-            <button class="btn" type="submit">${T("Shto makinën")} +</button></form>`,
+            <button class="btn" type="submit">${T("Shto makinën")} +</button></form></div></details>`,
         hrs: `<h2>${T("Orari dhe të dhënat")}</h2>
           <form id="fh" class="card">
             <h3 class="rent-h3">${T("Check-in dhe check-out (marrja dhe kthimi)")}</h3><p class="hint">${T("Klientët e shohin këtë orar kur rezervojnë dhe në konfirmim.")}</p>
@@ -431,10 +444,11 @@
           <h3 class="rent-h3">${T("Linku yt për bio")}</h3><input id="url" readonly value="${esc(location.origin + "/rent/" + db.slug)}"><button class="btn" id="copy">${T("Kopjo linkun")}</button><a class="btn alt" href="${withLang("?c=" + (CUR_SLUG || ""))}">${T("Hape faqen")}</a>`
       }[page];
       const leftD = db.active_until ? Math.round((new Date(db.active_until + "T12:00") - new Date(todayS() + "T12:00")) / 864e5) : null;
-      app.innerHTML = hero(esc(db.name), T("Paneli i biznesit") + (leftD !== null ? " · " + (leftD < 0 ? T("Abonimi ka skaduar") : T("Ditë të mbetura") + ": " + leftD) : "")) + `<main class="main booking"><div class="wrap">
+      app.innerHTML = hero(esc(db.name), T("Paneli i biznesit") + (leftD !== null ? " · " + (leftD < 0 ? T("Abonimi ka skaduar") : T("Ditë të mbetura") + ": " + leftD) : "")) + `<main class="main booking panelx" data-at="${page}"><div class="wrap">
         <section id="notifs"></section>
-        <nav class="jump">${PAGES.map(([id, t]) => `<button type="button" class="chip" data-go="${id}" aria-pressed="${id === page}">${T(t)}${id === "bk" && pend ? ` <b class="count">${pend}</b>` : ""}${id === "chat" && chatUnread ? ` <b class="count">${chatUnread}</b>` : ""}</button>`).join("")}</nav>
-        ${leftD !== null && leftD < 0 ? `<section class="card"><div class="err">${T("Klientët nuk mund të rezervojnë derisa të paguhet abonimi (13€ në muaj).")}</div></section>` : db.blocked ? `<section class="card"><div class="err">${T("Llogaria është ndalur. Kontakto platformën.")}</div></section>` : ""}<section class="card">${body}</section><button type="button" class="btn alt" id="logout">${T("Dil")}</button></div></main>`;
+        <nav class="pnav" aria-label="${T("Menyja")}">${PAGES.map(([id, t]) => `<button type="button" data-go="${id}" aria-pressed="${id === (isSub ? "more" : page)}">${navIco(id)}<span>${T(t)}</span>${id === "bk" && pend ? `<b class="count">${pend}</b>` : ""}${id === "more" && chatUnread ? `<b class="count">${chatUnread}</b>` : ""}</button>`).join("")}</nav>
+        ${isSub ? `<button type="button" class="pback" data-go="more">‹ ${T("Më shumë")}</button>` : ""}
+        ${leftD !== null && leftD < 0 ? `<section class="card"><div class="err">${T("Klientët nuk mund të rezervojnë derisa të paguhet abonimi (13€ në muaj).")}</div></section>` : db.blocked ? `<section class="card"><div class="err">${T("Llogaria është ndalur. Kontakto platformën.")}</div></section>` : ""}<section class="card">${body}</section>${page === "more" ? `<button type="button" class="btn alt" id="logout">${T("Dil")}</button>` : ""}</div></main>`;
 
       checkNew();
       if ($("notif")) $("notif").onclick = async () => {
@@ -451,7 +465,10 @@
       };
       const setPhotos = async (id, arr) => { PH[id] = arr; if (!(await act("rent_set_photos", { p_id: id, p_photos: arr }, "U ruajt ✓"))) { delete PH[id]; try { await refresh(); render(); } catch (e) {} } };
       const carOf = id => load().cars.find(c => c.id === id);
-      app.querySelectorAll("[data-go]").forEach(el => el.onclick = () => { page = el.dataset.go; sessionStorage.setItem("rent_page", page); render(); });
+      app.querySelectorAll("[data-go]").forEach(el => el.onclick = () => { page = el.dataset.go; sessionStorage.setItem("rent_page", page); scrollTo(0, 0); render(); });
+      app.querySelectorAll("[data-filter]").forEach(el => el.onclick = () => { bkFilter = el.dataset.filter; render(); });
+      if ($("allpend")) $("allpend").onclick = () => { bkFilter = "pending"; page = "bk"; sessionStorage.setItem("rent_page", page); scrollTo(0, 0); render(); };
+      app.querySelectorAll("[data-car]").forEach(el => el.ontoggle = () => { if (el.open) openCar = el.dataset.car; else if (openCar === el.dataset.car) openCar = null; });
       clearInterval(chatTimer);
       if ($("chatthread")) {
         const fmtAt = iso => { try { const d = new Date(iso); return d.toLocaleDateString("sv").slice(5) + " " + d.toTimeString().slice(0, 5); } catch (e) { return ""; } };
