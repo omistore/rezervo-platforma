@@ -243,7 +243,7 @@
       <div class="booking-grid">
       <section class="card" id="c1"><h2><span>1</span>${T("Cilin shërbim dëshironi ta kryeni?")}</h2><div id="svcs"></div><p class="hint">${T("Platforma nuk merr pagesë nga klientët; biznesi i cakton çmimet e shërbimeve dhe paguan abonimin.")}</p></section>
       <section class="card off" id="c2"><h2><span>2</span>${T("Kur dëshironi të vini?")}</h2><div class="body">
-        <div id="stf"></div><div class="days" id="days"></div><div class="hint" id="lbl"></div><div class="slots" id="slots"></div></div></section>
+        <div class="days" id="days"></div><div class="hint" id="lbl"></div><div class="slots" id="slots"></div></div></section>
       <form class="card off" id="c3" novalidate><h2><span>3</span>${T("Emri dhe telefoni")}</h2><div class="body">
         <input id="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
         <input id="nm" autocomplete="name" placeholder="${T("Emri yt")}" maxlength="40">
@@ -267,7 +267,6 @@
         `<button type="button" class="row" data-s="${esc(s.id)}" aria-pressed="${svc === s}"><i class="ico">${ICONS[iconOf(s, i, slug)][1]}</i><span><b>${esc(nameOf(s))}</b>${s.description ? `<small class="service-description">${esc(T(s.description))}</small>` : ""}<small class="dur">${CLOCK}${+s.dur} ${MIN}</small></span><span class="p">${price(s, cur)}</span></button>`).join("")
         : `<p class="hint">${T("Ende nuk ka shërbime.")}</p>`;
       $("days").innerHTML = days.map(x => `<button type="button" class="day" data-d="${x.s}" aria-pressed="${date === x.s}"><small>${DS[x.d.getDay()]}</small><b>${x.d.getDate()}</b><small class="month">${MN[x.d.getMonth()]}</small></button>`).join("");
-      $("stf").innerHTML = staff.length && svc ? `<div class="hint">${T("Punëtori")}</div><div class="days">${[["", T("Çdo punëtor")], ...elig().map(x => [x.id, x.name])].map(([id, nm]) => `<button type="button" class="day" data-st="${esc(id)}" aria-pressed="${(stf || "") === id}"><b>${esc(nm)}</b></button>`).join("")}</div>` : "";
       $("c2").classList.toggle("off", !svc);
       $("c3").classList.toggle("off", !time);
       if (!date) { $("slots").innerHTML = `<div class="hint full">${T("Nuk ka data të lira.")}</div>`; return; }
