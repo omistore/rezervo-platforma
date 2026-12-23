@@ -25,7 +25,7 @@
 
   /* ---------- DEMO ---------- */
   const KEY = "rez_demo_v6";
-  const COUNTRY = { XK: "383", AL: "355", TR: "90", DE: "49" };
+  const COUNTRY = { XK: "383", AL: "355", TR: "90", DE: "49", EU: "" };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   function sampleBookings() {
     const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("sv"); };
@@ -186,7 +186,7 @@
       if (db[slug]) fail("Ky emër është i zënë.");
       if (p_password.length < 8) fail("Fjalëkalimi duhet së paku 8 shenja.");
       if (byPhone(db, p_phone)) fail("Ky numër telefoni është i regjistruar.");
-      db[slug] = { name: p_name.trim(), slug, pass: p_password, phone: p_phone, country: p_country, cc: COUNTRY[p_country] || "383", active_until: trialEnd(), approved: false, created: today(), hours: seed()["biznesi-demo"].hours, closed: [], bookings: sampleBookings(), services: [] };
+      db[slug] = { name: p_name.trim(), slug, pass: p_password, phone: p_phone, country: p_country, cc: COUNTRY[p_country] ?? "383", active_until: trialEnd(), approved: false, created: today(), hours: seed()["biznesi-demo"].hours, closed: [], bookings: sampleBookings(), services: [] };
       return testBookings(db[slug]);
     },
     login(db, { p_phone, p_password }) {

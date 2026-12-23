@@ -1,8 +1,8 @@
 (function () {
   const { api, DEMO, today, nowMin } = window.DATA;
   const { T, lang, WA, niceIn } = window.I18N;
-  const CUR = { XK: "€", AL: " L", TR: " ₺", DE: "€" };
-  const LANG_OF = { XK: "sq", AL: "sq", TR: "tr", DE: "de" };
+  const CUR = { XK: "€", AL: " L", TR: " ₺", DE: "€", EU: "€" };
+  const LANG_OF = { XK: "sq", AL: "sq", TR: "tr", DE: "de", EU: "en" };
   const saved = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const qs = new URLSearchParams(location.search);
   const forced = qs.has("demo") ? "&demo=1" : "";
@@ -353,7 +353,7 @@
       `<main class="main"><div class="wrap"><form class="card" id="f" novalidate>
       <div class="tabs">${tab(!isNew, "tabin", "Kyçu")}${tab(isNew, "tabnew", "Regjistrohu")}</div>
       ${isNew ? `<p class="hint center">${T("10 ditë falas")}. ${T("Pastaj 13€ në muaj.")} ${T("Pas provës, nëse nuk ju kryen punë, nuk keni asnjë detyrim pagese.")}</p>
-      <label class="hint" for="co">${T("Shteti")}</label><select id="co"><option value="XK">${T("Kosovë")}</option><option value="AL">${T("Shqipëri")}</option><option value="TR">${T("Turqi")}</option><option value="DE">${T("Gjermani")}</option></select>` : ""}
+      <label class="hint" for="co">${T("Shteti")}</label><select id="co"><option value="XK">${T("Kosovë")}</option><option value="AL">${T("Shqipëri")}</option><option value="TR">${T("Turqi")}</option><option value="DE">${T("Gjermani")}</option><option value="EU">${T("Evropë (euro)")}</option></select>` : ""}
       ${isNew ? `<input id="n" placeholder="${T("Emri i biznesit")}" autocomplete="organization" maxlength="50">` : ""}
       <input id="tel" type="${!isNew && DEMO ? "text" : "tel"}" placeholder="${T(isNew ? "Telefoni i biznesit" : DEMO ? "Telefoni ose emri demo" : "Telefoni i biznesit")}" autocomplete="username" maxlength="40">
       <input id="pw" type="password" placeholder="${T("Fjalëkalimi (së paku 8 shenja)")}" autocomplete="${isNew ? "new-password" : "current-password"}" maxlength="72">

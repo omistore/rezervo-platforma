@@ -32,7 +32,7 @@
   // Njoftimi për biznesin: hapet WhatsApp me mesazhin gati; e dërgon vetë pronari.
   function waLink(b) {
     let n = String(b.phone).replace(/\D/g, "");
-    if (n.startsWith("00")) n = n.slice(2); else if (n.startsWith("0")) n = ({ XK: "383", AL: "355", TR: "90", DE: "49" }[b.country] || "383") + n.slice(1);
+    if (n.startsWith("00")) n = n.slice(2); else if (n.startsWith("0")) n = ({ XK: "383", AL: "355", TR: "90", DE: "49", EU: "" }[b.country] ?? "383") + n.slice(1);
     const st = state(b), left = daysLeft(b), tr = b.country === "TR", de = b.country === "DE";
     const text = st === "blocked" ? (de ? "dein Konto wurde gesperrt. Bitte kontaktiere uns." : tr ? "hesabınız durduruldu. Bizimle iletişime geçin." : "llogaria juaj është ndalur. Na kontaktoni.")
       : st === "expired" ? (de ? "dein Abonnement ist abgelaufen (13€ pro Monat)." : tr ? "aboneliğiniz sona erdi (ayda 13€)." : "abonimi juaj ka skaduar (13€ në muaj).")
