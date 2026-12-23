@@ -157,7 +157,7 @@
       try { await api(el.dataset.k === "rent" ? "rent_admin_action" : "admin_action", { p_token: token(), p_slug: el.dataset.s, p_action: el.dataset.act }); const y = scrollY; await render(); scrollTo(0, y); }
       catch (x) { alert(x.message); }
     };
-    $("out").onclick = () => { sessionStorage.removeItem(TK); login(); };
+    $("out").onclick = async () => { const t = token(); sessionStorage.removeItem(TK); login(); try { await api("admin_logout", { p_token: t }); } catch (e) {} };
   }
   setInterval(async () => {
     const box = $("adminthread"); if (!box || !openChat || !token() || document.hidden) return;

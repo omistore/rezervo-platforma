@@ -156,7 +156,7 @@
     if ($("areplyform")) $("areplyform").onsubmit = async e => { e.preventDefault(); const t = $("areply").value.trim(); if (!t) return;
       try { await api("rent_admin_support_reply", { p_token: token(), p_slug: openChat, p_body: t }); const y = scrollY; await render(); scrollTo(0, y); } catch (x) { $("areplyerr").textContent = x.message; } };
     const th = $("adminthread"); if (th) th.scrollTop = th.scrollHeight;
-    $("out").onclick = () => { sessionStorage.removeItem(TK); login(); };
+    $("out").onclick = async () => { const t = token(); sessionStorage.removeItem(TK); login(); try { await api("admin_logout", { p_token: t }); } catch (e) {} };
   }
   render();
 })();
