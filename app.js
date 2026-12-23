@@ -72,161 +72,106 @@
   const note = DEMO ? `<p class="hint center">${T("Version demo: të dhënat ruhen vetëm në këtë shfletues.")}</p>` : "";
 
   /* ---------- Ballina ---------- */
-  function gallerySection(id, heading, steps) {
-    const slides = steps.map((step, i) => `<article class="gallery-slide" id="${id}-slide-${i}" aria-label="${i + 1} / ${steps.length}">
-      <div class="gallery-art gallery-art-${i + 1}"><div class="phone" aria-hidden="true"><i class="phone-island"></i><div class="phone-status"><b>9:41</b><span>●●● ▮</span></div><div class="phone-screen">${step.art}</div><i class="phone-bar"></i></div></div>
-      <div class="gallery-caption"><span>${T("Hapi")} ${i + 1}</span><h3>${T(step.title)}</h3><p>${T(step.text)}</p>
-      ${step.link ? `<a class="gallery-demo-link" href="${withLang(step.link.href)}">${T(step.link.text)} →</a>` : ""}</div>
-    </article>`).join("");
-    return `<section class="card booking-gallery" id="${id}" aria-label="${T(heading)}">
-      <h2>${T(heading)}</h2><p class="hint gallery-hint">${T("Rrëshqit fotot për të parë hapat")}</p>
-      <div class="gallery-window"><div class="gallery-track" id="${id}-track">${slides}</div></div>
-      <div class="gallery-controls"><button type="button" class="gallery-arrow" id="${id}-prev" aria-label="${T("Hapi paraprak")}" disabled>←</button><div class="gallery-dots">${steps.map((_, i) => `<button type="button" data-gallery-dot="${id}" data-index="${i}" aria-label="${T("Hapi")} ${i + 1}" aria-pressed="${i === 0}"></button>`).join("")}</div><span class="gallery-count" id="${id}-count" aria-live="polite" aria-atomic="true">1 / ${steps.length}</span><button type="button" class="gallery-arrow" id="${id}-next" aria-label="${T("Hapi tjetër")}">→</button></div>
-    </section>`;
-  }
-
-  function bookingGallery() {
-    const steps = [
-      {
-        title: "Vendose linkun në bio",
-        text: "Nga linku yt në bio, klienti kalon në këtë faqe dhe bën rezervimin.",
-        art: `<div class="mock-social ig-real" aria-hidden="true">
-          <div class="ig-top"><span class="ig-user">driteza.nails <i>⌄</i></span><span class="ig-plus">＋ ☰</span></div>
-          <div class="ig-head"><div class="mock-avatar ig-ring">DN</div>
-            <div class="ig-nums"><div><b>86</b><small>postime</small></div><div><b>2,4K</b><small>ndjekës</small></div><div><b>312</b><small>duke ndjekur</small></div></div></div>
-          <div class="ig-bio"><b>Driteza Nails</b><span class="ig-cat">${T("Studio bukurie")}</span>
-            <span>${T("Thonj të bukur, cakto terminin online")} ✨</span><span>📍 Prishtinë</span>
-            <span class="ig-link">🔗 rezervation.org/driteza</span></div>
-          <div class="ig-callout">☝️ ${T("Linku yt shkon këtu")}</div>
-          <div class="ig-btns"><span>${T("Ndiq")}</span><span>${T("Mesazh")}</span></div>
-          <div class="ig-tabs"><i>▦</i><i>▷</i><i>◔</i></div>
-          <div class="mock-posts"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>`
-      },
-      {
-        title: "Klienti klikon linkun",
-        text: "Hapet faqja e biznesit me shërbimet, çmimet dhe orarin tënd.",
-        art: `<div class="booking mini-booking-page"><div class="mini-booking-hero"><b>Driteza Nails</b><small>📍 Prishtinë · ${T("Rezervo në 3 hapa")}</small></div><section class="card"><h2><span>1</span>${T("Cilin shërbimin dëshironi ta kryeni?")}</h2><div id="svcs"><button type="button" class="row" aria-pressed="true"><i class="ico">${ICONS.nail[1]}</i><span><b>${T("Manikyr klasik")}</b><small class="dur">${CLOCK}45 ${MIN}</small></span><span class="p">20€</span></button><button type="button" class="row"><i class="ico">${ICONS.nail[1]}</i><span><b>${T("Manikyr me xhel")}</b><small class="dur">${CLOCK}75 ${MIN}</small></span><span class="p">30€</span></button></div></section></div>`
-      },
-      {
-        title: "Zgjedh shërbimin dhe datën",
-        text: "Datat dhe oraret që shfaqen llogariten nga orari dhe rezervimet e biznesit.",
-        art: `<div class="booking mini-booking-page"><section class="card"><h2><span>1</span>${T("Cilin shërbimin dëshironi ta kryeni?")}</h2><button type="button" class="row" aria-pressed="true"><i class="ico">${ICONS.nail[1]}</i><span><b>${T("Manikyr klasik")}</b><small class="dur">${CLOCK}45 ${MIN}</small></span><span class="p">20€</span></button></section><section class="card"><h2><span>2</span>${T("Kur dëshironi të vini?")}</h2><div class="days"><button type="button" class="day is-booked" disabled aria-label="${DS[1]} 21 ${MN[11]}, ${T("E zënë")}"><small>${DS[1]}</small><b>21</b><small>${MN[11]}</small><small class="booked-label">${T("E zënë")}</small></button><button type="button" class="day" aria-pressed="true"><small>${DS[2]}</small><b>22</b><small>${MN[11]}</small></button><button type="button" class="day"><small>${DS[3]}</small><b>23</b><small>${MN[11]}</small></button></div><div class="slots"><button type="button" class="sl">09:00</button><button type="button" class="sl" aria-pressed="true">10:30</button><button type="button" class="sl">11:00</button></div></section></div>`
-      },
-      {
-        title: "Konfirmon terminin",
-        text: "Klienti plotëson emrin dhe telefonin, pastaj dërgon kërkesën për rezervim.",
-        art: `<div class="booking mini-booking-page"><form class="card"><h2><span>3</span>${T("Emri dhe telefoni")}</h2><input type="text" placeholder="${T("Emri yt")}"><input type="tel" placeholder="${T("Numri yt (WhatsApp)")}" value="+383 44 123 456"><p class="hint">${T("Biznesi do ta konfirmojë rezervimin.")}</p><button class="btn" type="button">${T("Rezervo")} ✓</button></form></div>`
-      },
-      {
-        title: "Konfirmimi nga sistemi",
-        text: "Pas dërgimit, klienti sheh konfirmimin e kërkesës në faqe.",
-        art: `<div class="booking mini-booking-page"><div class="mini-booking-hero mini-confirm-hero"><b>${T("U dërgua ✓")}</b><small>Driteza Nails</small></div><section class="card center"><h2 class="mid">${T("Manikyr klasik")}</h2><p>${DS[2]}, 22 ${MN[11]} · <b>10:30</b></p><p>${T("Mezi presim t'ju takojmë")}, Ana!</p><p class="hint">${T("Biznesi do ta konfirmojë rezervimin.")}</p><span class="btn alt">${T("Rezervim tjetër")}</span></section></div>`,
-        link: { href: "?b=studio-aria&demo=1", text: "Provoje faqen e klientit" }
-      }
-    ];
-    /* Hapat 2–5: screenshot-e reale nga faqja e klientit (shots/client-N.png) */
-    [1, 3, 4, 5].forEach((n, k) => { steps[k + 1].art = `<img class="phone-shot" src="shots/client-${n}.png" alt="" loading="lazy">`; });
-    return gallerySection("gallery", "Si rezervon klienti?", steps);
-  }
-
-  function businessGallery() {
-    const offStart = new Date(today() + "T12:00:00");
-    offStart.setDate(offStart.getDate() + 7);
-    const offEnd = new Date(offStart);
-    offEnd.setDate(offEnd.getDate() + 2);
-    const offDate = d => `${d.getDate()} ${MN[d.getMonth()]} ${d.getFullYear()}`;
-    const confirmationMessage = WA[lang]("Ana", "Driteza Nails", nice(today()), "10:30", "approved");
-    const steps = [
-      {
-        title: "Kyçu në llogarinë tënde",
-        text: "Hyr në llogari për t'i menaxhuar rezervimet dhe orarin e biznesit.",
-        art: `<div class="mini-admin-page"><div class="mini-admin-top"><b>Driteza Nails</b><small>${T("Paneli i biznesit")}</small></div><section class="mini-admin-card"><h3>${T("Kyçu në llogarinë tënde")}</h3><div class="mini-admin-tabs"><span class="active">${T("Kyçu")}</span><span>${T("Regjistrohu")}</span></div><div class="mini-admin-field">${T("Telefoni i biznesit")}<b>+383 44 123 456</b></div><div class="mini-admin-field">${T("Fjalëkalimi (së paku 8 shenja)")}<b>••••••••</b></div><span class="mini-admin-button">${T("Kyçu")} →</span></section></div>`
-      },
-      {
-        title: "Menaxho shërbimet dhe çmimet",
-        text: "Shto shërbimet dhe kohëzgjatjen; çmimin mund ta vendosësh ose ta lësh bosh.",
-        art: `<div class="mini-admin-page"><section class="mini-admin-card"><h3>${T("Shërbimet dhe çmimet")}</h3><div class="mini-service-row"><span class="mini-service-icon">${ICONS.nail[1]}</span><span class="mini-service-name"><b>${T("Manikyr klasik")}</b><small class="mini-service-note">(${T("shërbimi që e ofroni ju")})</small><small>45 ${T("Minuta")}</small></span><b class="mini-service-price">20€</b></div><div class="mini-service-row"><span class="mini-service-icon">${ICONS.nail[1]}</span><span class="mini-service-name"><b>${T("Manikyr me xhel")}</b><small>75 ${T("Minuta")}</small></span><span class="mini-empty-price">${T("Çmimi (opsional)")} · —</span></div><span class="mini-admin-button">${T("Shto shërbimin")} +</span></section></div>`
-      },
-      {
-        title: "Zgjidh dizajnin e faqes",
-        text: "Vendos foton dhe emrin e biznesit, zgjidh ngjyrat (tema) dhe kopjo linkun për bio.",
-        art: `<img class="phone-shot" src="shots/business-theme.png" alt="" loading="lazy">`
-      },
-      {
-        title: "Blloko ditët kur nuk punon",
-        text: "Zgjidh datat kur je pushim; klientët nuk mund të rezervojnë në ato ditë.",
-        art: `<div class="mini-admin-page"><section class="mini-admin-card"><h3>${T("Orari dhe të dhënat")}</h3><div class="mini-hours"><span>${DN[1]}–${DN[5]}</span><b>09:00 – 17:00</b></div><div class="mini-off-label">${T("Prej")} – ${T("Deri")}</div><div class="mini-off-range"><b>${offDate(offStart)}</b><span>→</span><b>${offDate(offEnd)}</b></div><span class="mini-admin-button">${T("Shto pushimin")} +</span><div class="mini-off-saved">✓ ${offDate(offStart)} – ${offDate(offEnd)} <b>${T("Pushim")}</b></div></section></div>`
-      },
-      {
-        title: "Agjenda ditore",
-        text: "Shiko terminet e aprovuara për sot dhe orarin e ditës në agjendë.",
-        art: `<div class="mini-admin-page"><section class="mini-admin-card"><h3>${T("Agjenda sot")}</h3><div class="mini-agenda-date">${esc(nice(today()))}</div><div class="mini-agenda-row"><b>09:30 – 10:15</b><span>Ana · ${T("Manikyr klasik")}</span><em>${T("Aprovuar")}</em></div><div class="mini-agenda-row"><b>11:00 – 12:15</b><span>Era · ${T("Manikyr me xhel")}</span><em>${T("Aprovuar")}</em></div><small class="mini-sample">${T("Shembull")}</small></section></div>`
-      },
-      {
-        title: "Terminet e reja për aprovim",
-        text: "Çdo rezervim i ri shfaqet te Rezervimet si \"Në pritje\", gati që ti ta aprovosh ose ta anulosh.",
-        art: `<img class="phone-shot" src="shots/business-new.png" alt="" loading="lazy">`
-      },
-      {
-        title: "Aprovo dhe konfirmo me WhatsApp",
-        text: "Aprovo rezervimin, pastaj hape WhatsApp-in me një klik. Mesazhi i konfirmimit është gati për t'u dërguar.",
-        art: `<div class="mini-admin-page"><section class="mini-admin-card"><h3>${T("Rezervimet")}</h3><div class="mini-pending-row"><span><b>${esc(nice(today()))} · 10:30</b><small>Ana — ${T("Manikyr klasik")} · +383 44 123 456</small></span><em>${T("Në pritje")}</em></div><div class="mini-approve-flow"><span class="mini-approve-button">✓ ${T("Aprovo")}</span><span>→</span><b>${T("Aprovuar")}</b></div><div class="mini-whatsapp"><b>WhatsApp ↗</b><span>${esc(confirmationMessage)}</span></div></section></div>`,
-        link: { href: "?panel&demo=1", text: "Provoje panelin demo" }
-      }
-    ];
-    return gallerySection("business-gallery", "Çfarë sheh biznesi", steps);
-  }
-
-  function initGallery(id) {
-    const track = $(`${id}-track`), slides = [...track.children], dots = [...app.querySelectorAll(`[data-gallery-dot="${id}"]`)];
-    const prev = $(`${id}-prev`), next = $(`${id}-next`), count = $(`${id}-count`);
-    const showSlide = index => track.scrollTo({ left: Math.max(0, Math.min(index, slides.length - 1)) * track.clientWidth, behavior: "smooth" });
-    prev.onclick = () => showSlide(Math.max(0, Math.round(track.scrollLeft / track.clientWidth) - 1));
-    next.onclick = () => showSlide(Math.min(slides.length - 1, Math.round(track.scrollLeft / track.clientWidth) + 1));
-    dots.forEach(dot => dot.onclick = () => showSlide(+dot.dataset.index));
-    let frame = 0;
-    track.onscroll = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const index = Math.max(0, Math.min(slides.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
-        count.textContent = `${index + 1} / ${slides.length}`;
-        prev.disabled = index === 0;
-        next.disabled = index === slides.length - 1;
-        dots.forEach((dot, i) => dot.setAttribute("aria-pressed", String(i === index)));
-      });
+  const homeIcons = () => ({
+    salon: svg('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.100 15.900M14.500 14.500 20 20M8.100 8.100 12 12"/>'),
+    rent: svg('<path d="M5 17H3v-5l2-5.500h11l3 5.500 2 1v4h-2M9 17h6M4 12h15"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>'),
+    key: svg('<circle cx="7.500" cy="15.500" r="4.500"/><path d="M10.700 12.300 20 3M16 7l3 3M13.500 9.500l2 2"/>')
+  });
+  // Shembulli te telefoni i ballinës: vetëm pamje, nuk dërgon asgjë.
+  function homeDemo() {
+    const DARK = { bg: "#1b1d22", card: "#25282f", soft: "#2e323b", ink: "#f4f4f5", mute: "#a9aeb8", line: "#3d424e", off: "#8d929c", on: "#1b1d22", font: "Manrope,system-ui,sans-serif" };
+    const THEME = {
+      salon: [{ name: "Kryesore", sw: "#1f4535,#e9d3ae", bg: "#f7f3ec", card: "#fffdf9", soft: "#e9efe4", ink: "#1f2a24", mute: "#5b665f", line: "#ddd2bd", off: "#6f756f", main: "#1f4535", on: "#f7f1e6", price: "#1f4535", font: "Fraunces,Georgia,serif" },
+        { ...DARK, name: "Grafit", sw: "#1b1d22,#e8c9a0", main: "#e8c9a0", price: "#e8c9a0" },
+        { name: "Pink Sweet", sw: "#a83d6c,#f3bfd2", bg: "#fff3f8", card: "#fffafd", soft: "#fde0eb", ink: "#40202d", mute: "#7a5b6a", line: "#efcfdd", off: "#86697a", main: "#a83d6c", on: "#fff8fb", price: "#a83d6c", font: "Fraunces,Georgia,serif" }],
+      rent: [{ ...DARK, name: "Grafit", sw: "#25282f,#e8602c", main: "#f0703c", price: "#f58a5e" }, { ...DARK, name: "Blu", sw: "#25282f,#3b82f6", main: "#5b9bff", price: "#84b4ff" }, { ...DARK, name: "Jeshile", sw: "#25282f,#2fa56a", main: "#3dbb7b", price: "#62d099" }]
     };
+    const day = n => { const d = new Date(today() + "T12:00"); d.setDate(d.getDate() + n); return d; };
+    const next = [...Array(9)].map((_, i) => day(i + 1)), work = next.filter(d => d.getDay() !== 0).slice(0, 4), span8 = next.slice(0, 8);
+    const HRS = [9, 10, 11, 12, 13, 14, 15, 16, 17].map(h => pad(h) + ":00"), BUSY = [[0, 3, 6], [1, 2, 7], [0, 4, 5, 8], [3, 7]];
+    const SVC = [["Manikyr klasik", 45, 20], ["Manikyr me xhel", 75, 30]], CARS = [["Veturë automatike", 35, [5, 6]], ["Veturë manuale", 30, [3, 4]]];
+    const st = { kind: "salon", th: { salon: 0, rent: 0 }, svc: 0, day: 0, hour: 1, car: 0, from: 0, to: 2, step: "idle" };
+    const label = d => d.getDate() + " " + MN[d.getMonth()];
+    const draw = () => {
+      const rent = st.kind === "rent", t = THEME[st.kind][st.th[st.kind]], focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null;
+      const btn = (cls, k, on, off, html) => `<button type="button" class="${cls}" data-k="${k}" aria-pressed="${on}"${off ? " disabled" : ""}>${html}</button>`;
+      const dayHtml = d => `<small>${DS[d.getDay()]}</small><b>${d.getDate()}</b>`;
+      const total = (st.to - st.from + 1) * CARS[st.car][1] + "€";
+      const range = st.from === st.to ? label(span8[st.from]) : label(span8[st.from]) + " – " + label(span8[st.to]);
+      const when = rent ? range + " · " + total : nice(work[st.day].toLocaleDateString("sv")) + " · " + HRS[st.hour];
+      app.querySelectorAll("[data-kind]").forEach(el => el.setAttribute("aria-pressed", el.dataset.kind === st.kind));
+      app.querySelectorAll("[data-for]").forEach(el => el.hidden = el.dataset.for !== st.kind);
+      $("hthemes").innerHTML = THEME[st.kind].map((h, i) => { const [x, y] = h.sw.split(","); return btn("ht", "t" + i, h === t, false, `<i style="background:linear-gradient(135deg,${x} 60%,${y} 60%)"></i>${T(h.name)}`); }).join("");
+      const scr = $("hscreen");
+      Object.entries(t).forEach(([k, v]) => { if (k !== "name" && k !== "sw") scr.style.setProperty("--p-" + k, v); });
+      scr.innerHTML = `<div class="hp-top"><i>${rent ? "AR" : "SA"}</i><span><b>${rent ? "Aria Rent" : "Studio Aria"}</b><small>${T("Shembull")}</small></span></div>`
+        + (rent ? `<p>${T("Zgjidh veturën")}</p>${CARS.map(([n, e], i) => btn("hp-row", "c" + i, st.car === i, false, `<span><b>${T(n)}</b></span><strong>${e}€ / ${T("ditë")}</strong>`)).join("")}
+          <p>${T("Marrja dhe kthimi")}</p><div class="hp-days">${span8.map((d, i) => { const off = CARS[st.car][2].includes(i); return btn("hp-c", "r" + i, !off && i >= st.from && i <= st.to, off, dayHtml(d)); }).join("")}</div>`
+        : `<p>${T("Zgjidh shërbimin")}</p>${SVC.map(([n, m, e], i) => btn("hp-row", "s" + i, st.svc === i, false, `<span><b>${T(n)}</b><small>${m} ${T("min")}</small></span><strong>${e}€</strong>`)).join("")}
+          <p>${T("Kur dëshironi të vini?")}</p><div class="hp-days">${work.map((d, i) => btn("hp-c", "d" + i, st.day === i, false, dayHtml(d))).join("")}</div>
+          <div class="hp-hours">${HRS.map((h, i) => btn("hp-c", "h" + i, st.hour === i, BUSY[st.day].includes(i), h)).join("")}</div>`)
+        + `<button type="button" class="hp-go" data-k="go">${st.step === "idle" ? T("Rezervo") + " · " + (rent ? total : HRS[st.hour]) : T("U dërgua ✓")}</button>`;
+      $("hnote").innerHTML = `<span><b>${T(st.step === "idle" ? "Provoje si klient" : st.step === "sent" ? "Kërkesë e re për ty" : "Aprovuar")}${st.step === "ok" ? " ✓" : ""}</b><small>${st.step === "idle" ? T("Zgjidh dhe prek Rezervo.") : (rent ? "Arben" : "Ana") + ", " + esc(when)}</small></span>${st.step === "sent" ? `<button type="button" data-k="ok">${T("Aprovo")}</button>` : ""}`;
+      if (focus) { const el = app.querySelector(`[data-k="${focus}"]`); if (el) el.focus({ preventScroll: true }); }
+    };
+    app.querySelector(".hstage").onclick = e => {
+      const el = e.target.closest("[data-k]"); if (!el) return;
+      const k = el.dataset.k, i = +k.slice(1);
+      if (k === "go") { if (st.step === "idle") st.step = "sent"; }
+      else if (k === "ok") st.step = "ok";
+      else if (k[0] === "t") st.th[st.kind] = i;
+      else {
+        st.step = "idle";
+        if (k[0] === "s") st.svc = i;
+        if (k[0] === "h") st.hour = i;
+        if (k[0] === "d") { st.day = i; if (BUSY[i].includes(st.hour)) st.hour = HRS.findIndex((_, j) => !BUSY[i].includes(j)); }
+        if (k[0] === "c") { st.car = i; st.from = 0; st.to = 2; }
+        if (k[0] === "r") {
+          if (st.from === st.to && i > st.from && !CARS[st.car][2].some(o => o > st.from && o < i)) st.to = i; else st.from = st.to = i;
+        }
+      }
+      draw();
+    };
+    app.querySelectorAll("[data-kind]").forEach(el => el.onclick = () => { st.kind = el.dataset.kind; st.step = "idle"; draw(); });
+    draw();
   }
 
   function home() {
     applyTheme();
-    app.innerHTML = hero("Rezervation<i>.org</i>", T("Linku yt i rezervimeve për bio. Pa telefonata."), "Rezervo", null, false, true)  +
-      `<main class="main"><div class="wrap">
-      <section class="card home-cta">
-        <a class="btn" href="${withLang("?panel&new")}">${T("Provo 10 ditë falas")} →</a>
-        <a class="btn alt" href="${withLang("?b=studio-aria&demo=1")}">${T("Shih si e sheh klienti")}</a>
-        <p class="hint center">${T("Pa kartë. Pa detyrim. Nis për 2 minuta.")}</p></section>
-      <section class="home-types" aria-label="${T("Llojet e rezervimeve")}">
-        <h2>${T("Çfarë rezervohet te biznesi yt?")}</h2>
-        <a class="type-card" href="${withLang("?panel&new")}"><i aria-hidden="true">${svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>')}</i><span><b>${T("Termine me orë")}</b><small>${T("Bukuri, berber, thonj, klinikë, trajnime")}</small></span><em>→</em></a>
-        <a class="type-card" href="rent/"><i aria-hidden="true">${svg('<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17M8 14h2M12 14h2M16 14h.01M8 17h2M12 17h2"/>')}</i><span><b>${T("Rezervime me ditë")}</b><small>${T("Rent a car, vila, apartamente, pajisje")}</small></span><em>→</em></a>
-      </section>
-      <section class="home-benefits" aria-label="${T("Përfitimet")}">
-        <div><i aria-hidden="true">${svg('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/><path d="M3 3l18 18"/>')}</i><b>${T("Pa telefonata")}</b><small>${T("Klientët rezervojnë vetë, çdo orë të ditës.")}</small></div>
-        <div><i aria-hidden="true">${svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>')}</i><b>${T("Aprovo me një klik")}</b><small>${T("Konfirmimi shkon me WhatsApp, mesazhi është gati.")}</small></div>
-        <div><i aria-hidden="true">${svg('<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17M8 14h2M12 14h2M8 17h2"/>')}</i><b>${T("Kalendar i qartë")}</b><small>${T("Shiko çdo ditë dhe orë, pa u ngatërruar.")}</small></div>
-      </section>
-      ${bookingGallery()}
-      ${businessGallery()}
-      <section class="card center home-price"><h2 class="mid">${T("10 ditë falas")}</h2><p>${T("Pastaj 13€ në muaj.")}</p><p class="hint">${T("Pas provës, nëse nuk ju kryen punë, nuk keni asnjë detyrim pagese.")}</p></section>
-      <section class="card home-biz"><h2>${T("Për biznesin tënd")}</h2>
-        <a class="btn" href="${withLang("?panel&new")}">${T("Regjistro biznes të ri")}</a>
-        <a class="btn alt" href="${withLang("?panel&demo=1")}">${T("Shih çka shihni vetëm ju dhe stafi")}</a>
-        <a class="home-login" href="${withLang("?panel")}">${T("Kyçu")}</a></section>
-      <nav class="home-links" aria-label="Rezervime sipas llojit të biznesit"><a href="/rezervime-online-saloni/">Saloni</a><a href="/rezervime-online-berber/">Berber</a><a href="/rezervime-online-thonj/">Thonj</a><a href="/rezervime-online-rent-a-car/">Rent a Car</a></nav>
-      <footer class="home-admin-footer"><a href="admin.html">Admin</a></footer>
-      </div></main>`;
-    initGallery("gallery");
-    initGallery("business-gallery");
+    const HOME_ICONS = homeIcons();
+    const both = (salon, rent) => `<span data-for="salon">${salon}</span><span data-for="rent" hidden>${rent}</span>`;
+    const start = cls => `<a class="hbtn ${cls}" data-for="salon" href="${withLang("?panel&new")}">${T("Provo 10 ditë falas")}</a><a class="hbtn ${cls}" data-for="rent" href="rent/${withLang("?panel")}" hidden>${T("Provo 10 ditë falas")}</a>`;
+    const steps = l => `<ol class="hsteps">${l.map(([t, d], i) => `<li><i>${i + 1}</i><span><b>${t}</b><small>${d}</small></span></li>`).join("")}</ol>`;
+    app.innerHTML = `<div class="nhome"><header class="hwrap htop"><a class="hlogo" href="${withLang("?" + forced.slice(1))}"><i aria-hidden="true">R</i><span>Rezervation<em>.org</em></span></a>
+        <div class="hright">${langs().replace(/<span class="menu-lines"[\s\S]*?<\/span>/, `<span class="hlang">${lang.toUpperCase()} ▾</span>`)}<a class="hlogin" href="${withLang("?panel")}">${T("Kyçu")}</a></div></header>
+      <main><section class="hwrap hhero"><div class="hcopy">
+          <div role="group" aria-label="${T("Çfarë biznesi ke?")}"><p class="hq">${T("Çfarë biznesi ke?")}</p><div class="hkinds">
+            ${[["salon", "Sallon bukurie", "Thonj, flokë, berber"], ["rent", "Rent", "Makina, vila, apartamente"]].map(([k, t, d]) => `<button type="button" data-kind="${k}" aria-pressed="${k === "salon"}">${HOME_ICONS[k]}<b>${T(t)}</b><small>${T(d)}</small></button>`).join("")}</div></div>
+          <h1>${T("Klientët rezervojnë vetë. Ti vetëm aprovon.")}</h1>
+          <p class="hlead">${T("Vendose linkun në bio të Instagramit dhe prano rezervime 24 orë, pa telefonata.")}</p>
+          <div class="hcta">${start("")}<a class="hbtn alt" data-for="salon" href="${withLang("?b=studio-aria&demo=1")}">${T("Shih si e sheh klienti")}</a></div>
+          <p class="hprice"><b>${T("Pastaj 13€ në muaj.")}</b> ${T("Pa kartë, pa detyrim.")}</p></div>
+        <div class="hstage"><div class="hstage-in"><p class="hq">${T("Zgjidh dizajnin e faqes")}</p><div class="hthemes" id="hthemes"></div>
+          <div class="hphone"><div><div class="hscreen"><u aria-hidden="true"></u><div id="hscreen"></div></div></div></div>
+          <div class="hnote" id="hnote" aria-live="polite"></div></div></div></section>
+      <section class="hband"><div class="hwrap hcols"><div><h2>${T("Si rezervon klienti?")}</h2>${steps([
+          [T("Klikon linkun në bio"), both(T("I sheh shërbimet, çmimet dhe orarin tënd."), T("I sheh veturat, çmimet dhe ditët e lira."))],
+          [both(T("Zgjedh shërbimin dhe orën"), T("Zgjedh veturën dhe datat")), both(T("Oraret e zëna nuk mund t'i zgjedhë."), T("Ditët e zëna nuk mund t'i zgjedhë."))],
+          [T("Lë emrin dhe telefonin"), T("Kërkesa të vjen menjëherë në panel.")]])}</div>
+        <div><h2>${T("Çfarë bën ti")}</h2>${steps([
+          [both(T("Vendos shërbimet dhe orarin"), T("Shton makinat dhe çmimet")), T("Bllokon edhe ditët kur je pushim.")],
+          [T("E ngjit linkun në bio"), T("Me emrin, foton dhe ngjyrat e biznesit tënd.")],
+          [T("Aprovon dhe konfirmon"), T("Mesazhi për WhatsApp është gati, ti vetëm e dërgon.")]])}</div></div></section>
+      <section class="hwrap hfaq"><h2>${T("Pyetje të shpeshta")}</h2><div>${[
+          ["A duhet klienti të hapë llogari?", "Jo. Mjafton emri dhe numri i telefonit."], ["Çfarë ndodh pas 10 ditëve?", "Nëse të kryen punë, vazhdon me 13€ në muaj. Nëse jo, nuk paguan asgjë."],
+          ["Po nëse kam biznes tjetër?", "Klinikat dhe trajnimet zgjedhin terminet me orë. Pajisjet me qira zgjedhin rezervimet me ditë."],
+          ["A mund ta refuzoj një rezervim?", "Po. Çdo kërkesë pret derisa ti ta aprovosh ose ta anulosh."], ["A duhet t'i tregoj çmimet?", "Jo. Për shërbimet, çmimin mund ta vendosësh ose ta lësh bosh."]
+        ].map(([q, x], i) => `<details${i < 2 ? " open" : ""}><summary>${T(q)}</summary><p>${T(x)}</p></details>`).join("")}</div></section>
+      <section class="hend"><h2>${T("10 ditë falas, pastaj 13€ në muaj")}</h2><p>${T("Nëse nuk të kryen punë, nuk ke asnjë detyrim.")}</p>${start("sand")}
+        <a class="hdemo" data-for="salon" href="${withLang("?panel&demo=1")}">${T("Provoje panelin demo")}</a></section></main>
+      <footer class="hwrap hfoot"><nav aria-label="${T("Llojet e rezervimeve")}"><a href="/rezervime-online-saloni/">${T("Sallone")}</a><a href="/rezervime-online-berber/">${T("Berberë")}</a><a href="/rezervime-online-thonj/">${T("Thonj")}</a><a href="/rezervime-online-rent-a-car/">Rent a car</a></nav>
+        <a href="mailto:rezervation.org@gmail.com">rezervation.org@gmail.com</a><a class="hkey" href="admin.html" aria-label="Admin" title="Admin">${HOME_ICONS.key}</a></footer></div>`;
+    homeDemo();
   }
 
   /* ---------- Faqja e klientit ---------- */
