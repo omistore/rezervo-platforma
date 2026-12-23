@@ -271,10 +271,15 @@
       if (!svc) return;
       const h = biz.hours[new Date(date + "T12:00").getDay()];
       let out = "", any = false;
-      for (let m = h[0]; m + svc.dur <= h[1]; m += 30) {
-        const ok = !(date === today() && m <= nowMin() + 30) && !busy.some(b => b.start < m + svc.dur + buf && m < b.start + b.dur + buf);
-        any = any || ok;
-        out += `<button type="button" class="sl" data-m="${m}" ${ok ? "" : "disabled"} aria-pressed="${time === m}">${hm(m)}</button>`;
+      // Orët ecin me hapin e kohëzgjatjes së shërbimit; pas një rezervimi vazhdojnë nga fundi i tij (+buffer).
+      for (let m = h[0]; m + svc.dur <= h[1];) {
+        const hit = busy.find(b => b.start < m + svc.dur + buf && m < b.start + b.dur + buf);
+        if (hit) { m = Math.max(m + 1, hit.start + hit.dur + buf); continue; }
+        if (!(date === today() && m <= nowMin() + 30)) {
+          any = true;
+          out += `<button type="button" class="sl" data-m="${m}" aria-pressed="${time === m}">${hm(m)}</button>`;
+        }
+        m += svc.dur;
       }
       $("lbl").textContent = nice(date);
       $("slots").innerHTML = any ? out : `<div class="hint full">${T("Kjo ditë është e plotë. Zgjidh një tjetër.")}</div>`;
