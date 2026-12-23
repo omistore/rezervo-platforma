@@ -796,7 +796,20 @@
 
   let stored = null;
   try { stored = localStorage.getItem("rez_lang"); } catch (e) {}
-  const lang = [new URLSearchParams(location.search).get("lang"), stored].find(l => CAL[l]) || "sq";
+  // Pa zgjedhje të ruajtur: gjuha e shfletuesit, ose zona kohore (Shqipëri/Kosovë/Maqedoni → shqip, Turqi → turqisht, Gjermani → gjermanisht), përndryshe anglisht.
+  const guessLang = () => {
+    try {
+      const list = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""]).map(x => String(x).slice(0, 2).toLowerCase());
+      const f = list.find(x => ["sq", "tr", "de", "en"].includes(x));
+      if (f && f !== "en") return f;
+      const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || "");
+      if (/^Europe\/(Tirane|Pristina|Belgrade|Skopje|Podgorica)$/.test(tz)) return "sq";
+      if (tz === "Europe/Istanbul") return "tr";
+      if (/^Europe\/(Berlin|Busingen)$/.test(tz)) return "de";
+      return list.some(Boolean) ? "en" : "sq";
+    } catch (e) { return "sq"; }
+  };
+  const lang = [new URLSearchParams(location.search).get("lang"), stored].find(l => CAL[l]) || guessLang();
 
   const T = s => lang === "sq" || !D[s] ? s : lang === "de" ? (DE[s] || D[s][0]) : D[s][lang === "en" ? 0 : 1];
   const niceIn = (l, s) => {
