@@ -271,16 +271,22 @@
       if (!svc) return;
       const h = biz.hours[new Date(date + "T12:00").getDay()];
       let out = "", any = false;
+      const isFree = m => m >= h[0] && m + svc.dur <= h[1] && !busy.some(b => b.start < m + svc.dur + buf && m < b.start + b.dur + buf);
+      const starts = new Set();
       // Orët ecin me hapin e kohëzgjatjes së shërbimit; pas një rezervimi vazhdojnë nga fundi i tij (+buffer).
       for (let m = h[0]; m + svc.dur <= h[1];) {
         const hit = busy.find(b => b.start < m + svc.dur + buf && m < b.start + b.dur + buf);
         if (hit) { m = Math.max(m + 1, hit.start + hit.dur + buf); continue; }
-        if (!(date === today() && m <= nowMin() + 30)) {
-          any = true;
-          out += `<button type="button" class="sl" data-m="${m}" aria-pressed="${time === m}">${hm(m)}</button>`;
-        }
+        starts.add(m);
         m += svc.dur;
       }
+      // Gjithashtu: ora që mbaron pikërisht para rezervimit tjetër (+buffer), që boshllëku të mbushet mirë.
+      busy.forEach(b => { const m = b.start - buf - svc.dur; if (isFree(m)) starts.add(m); });
+      [...starts].sort((a, b) => a - b).forEach(m => {
+        if (date === today() && m <= nowMin() + 30) return;
+        any = true;
+        out += `<button type="button" class="sl" data-m="${m}" aria-pressed="${time === m}">${hm(m)}</button>`;
+      });
       $("lbl").textContent = nice(date);
       $("slots").innerHTML = any ? out : `<div class="hint full">${T("Kjo ditë është e plotë. Zgjidh një tjetër.")}</div>`;
     }
