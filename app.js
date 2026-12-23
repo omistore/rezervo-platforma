@@ -700,8 +700,10 @@
 
       <form data-page="fb" class="card" id="fb"><h2>${T("Blloko një orar")}</h2><p class="hint">${T("Për rezervimet që i merr vetë ose kur s'je i lirë.")}</p>
         <select id="bd" aria-label="${T("Data")}">${[...Array(60)].map((_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); const v = d.toLocaleDateString("sv"); return `<option value="${v}">${esc(nice(v))}</option>`; }).join("")}</select>
-        <div class="two">${timeSelect("bs", 540)}${timeSelect("be", 600)}</div>
-        <button class="btn">${T("Blloko")}</button>
+        <div class="two"><label class="dur-field">${T("Prej orës")}<select id="bs">${[...Array(96)].map((_, i) => `<option value="${i * 15}"${i === 36 ? " selected" : ""}>${hm(i * 15)}</option>`).join("")}</select></label>
+          <label class="dur-field">${T("Sa zgjat")}<select id="bl">${[15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 480].map(m => `<option value="${m}"${m === 60 ? " selected" : ""}>${m < 60 ? m + " " + T("min") : Math.floor(m / 60) + " " + T("orë") + (m % 60 ? " " + m % 60 + " " + T("min") : "")}</option>`).join("")}<option value="all">${T("Gjithë ditën")}</option></select></label></div>
+        <p class="blk-info" id="bi" role="status" aria-live="polite"></p>
+        <button class="btn" id="bgo">${T("Blloko")}</button>
         ${blocks.map(x => `<div class="row"><span><b>${esc(nice(x.date))}</b><small>${hm(x.start)} – ${hm(x.start + x.dur)}</small></span><button type="button" class="chip" data-delb="${esc(x.id)}">${T("Fshij")}</button></div>`).join("")}</form>
       <button data-page="fh" class="btn" id="saveall" form="fh">${T("Ruaj të gjitha ndryshimet")}</button>
       <button data-page="more" class="btn alt" id="out">${T("Dil")}</button><div class="err center" id="err"></div>${note}</div></main>`;
@@ -877,6 +879,8 @@
       const n = dayNum(z) - dayNum(a) + 1;
       if (n < 1) return alert(T("Data e fundit duhet të jetë pas datës së parë."));
       if (n > 200 || new Set(offDays().concat([...Array(n)].map((_, i) => isoDay(dayNum(a) + i)))).size > 200) return alert(T("Mund të ruhen më së shumti 200 ditë pushimi."));
+      const had = list.filter(x => x.date >= a && x.date <= z && x.status !== "cancelled" && (!x.is_demo || x.test));
+      if (had.length && !confirm(T("Ke rezervime në këto data. Ato nuk anulohen vetë. Ta shtoj pushimin?") + "\n\n" + had.slice(0, 6).map(x => `${nice(x.date)} ${hm(x.start)} · ${x.client}`).join("\n"))) return;
       setOff(offDays().concat([...Array(n)].map((_, i) => isoDay(dayNum(a) + i))));
     };
     $("cl").oninput = showOff;
@@ -904,7 +908,24 @@
     });
     $("fs").onsubmit = e => { e.preventDefault(); run("save_service", { p_icon: newIcon(), p_name: $("sn").value.trim(), p_dur: +$("sd").value, p_price: $("sp").value === "" ? null : +$("sp").value, p_description: $("sdesc").value.trim() }); };
     $("mp").onchange = () => { $("mp").value = mapsLink($("mp").value) || $("mp").value.trim(); };
-    $("fb").onsubmit = e => { e.preventDefault(); run("add_block", { p_date: $("bd").value, p_start: toM($("bs").value), p_end: toM($("be").value) }); };
+    // Bllokimi: fillimi + kohëzgjatja. Përplasja me një klient tregohet para se të preket "Blloko".
+    const blockSpan = () => {
+      const h = b.hours[new Date($("bd").value + "T12:00").getDay()], all = $("bl").value === "all";
+      return all ? (h ? [h[0], h[1]] : [0, 1440]) : [+$("bs").value, +$("bs").value + +$("bl").value];
+    };
+    const blockInfo = () => {
+      const d = $("bd").value, [s, z] = blockSpan(), hits = all.filter(x => x.date === d && x.status !== "cancelled" && (!x.is_demo || x.test) && x.start < z && s < x.start + x.dur);
+      const cl = hits.filter(x => x.kind !== "block"), late = z > 1440, gone = d === today() && z <= nowMin();
+      $("bs").disabled = $("bl").value === "all";
+      $("bi").className = "blk-info" + (hits.length || late || gone ? " bad" : "");
+      $("bi").innerHTML = cl.length ? `${T("Ke klient në këtë kohë")}: <b>${cl.map(x => esc(x.client) + " " + hm(x.start) + " – " + hm(x.start + x.dur)).join(", ")}</b>`
+        : hits.length ? T("Kjo kohë është bllokuar tashmë.") : late ? T("Bllokimi duhet të mbarojë brenda ditës.") : gone ? T("Kjo orë ka kaluar.")
+        : `${T("Bllokohet")}: <b>${esc(nice(d))}, ${hm(s)} – ${z === 1440 ? "24:00" : hm(z)}</b>`;
+      $("bgo").disabled = !!(hits.length || late || gone);
+    };
+    ["bd", "bs", "bl"].forEach(id => $(id).onchange = blockInfo);
+    blockInfo();
+    $("fb").onsubmit = e => { e.preventDefault(); const [p_start, p_end] = blockSpan(); run("add_block", { p_date: $("bd").value, p_start, p_end }); };
     $("fh").onsubmit = async e => {
       e.preventDefault();
       const hours = [0, 1, 2, 3, 4, 5, 6].map(d => $("on" + d).checked ? [toM($("o" + d).value), toM($("z" + d).value)] : null);

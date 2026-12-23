@@ -1,6 +1,7 @@
 // Gjuhët. Teksti shqip është çelësi: T("Kyçu"). Rreshti: "shqip": ["english", "türkçe"].
 (function () {
   const D = {
+    "Ke rezervime në këto data. Ato nuk anulohen vetë. Ta shtoj pushimin?": ["You have bookings on these dates. They are not cancelled automatically. Add the time off?", "Bu tarihlerde randevuların var. Otomatik iptal edilmezler. Tatil eklensin mi?"],
     "Makinat": ["Cars", "Araçlar"],
     "Blloko datat": ["Block dates", "Tarihleri kapat"],
     "Shto makinë": ["Add car", "Araç ekle"],
@@ -343,6 +344,7 @@
     "Ora e mbarimit duhet të jetë pas fillimit.": ["The end time must be after the start.", "Bitiş saati başlangıçtan sonra olmalı."]
   };
   const DE = {
+    "Ke rezervime në këto data. Ato nuk anulohen vetë. Ta shtoj pushimin?": "An diesen Tagen hast du Buchungen. Sie werden nicht automatisch storniert. Freie Tage hinzufügen?",
     "Makinat": "Autos",
     "Blloko datat": "Daten sperren",
     "Shto makinë": "Auto hinzufügen",

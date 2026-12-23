@@ -536,7 +536,9 @@
         let offs = (db.closed || []).map(r => ({ from: r.from, to: r.to }));
         const drawOffs = () => { $("offlist").innerHTML = offs.map((r, i) => `<div class="row"><span><b>${esc(short(r.from))} → ${esc(short(r.to))}</b></span><span class="acts"><button type="button" class="chip no" data-rmoff="${i}">${T("Fshij")}</button></span></div>`).join(""); $("offlist").querySelectorAll("[data-rmoff]").forEach(el => el.onclick = () => { offs.splice(+el.dataset.rmoff, 1); drawOffs(); }); };
         drawOffs();
-        $("addoff").onclick = () => { const a = $("offa").value, z = $("offz").value; if (!a || !z || a > z) return alert(T("Kthimi duhet të jetë pas marrjes.")); offs.push({ from: a, to: z }); drawOffs(); };
+        $("addoff").onclick = () => { const a = $("offa").value, z = $("offz").value; if (!a || !z || a > z) return alert(T("Kthimi duhet të jetë pas marrjes.")); const had = load().bookings.filter(b => b.status !== "cancelled" && overlaps(a, z, b.from, b.to));
+          if (had.length && !confirm(T("Ke rezervime në këto data. Ato nuk anulohen vetë. Ta shtoj pushimin?") + "\n\n" + had.slice(0, 6).map(b => `${short(b.from)} → ${short(b.to)} · ${b.client}`).join("\n"))) return;
+          offs.push({ from: a, to: z }); drawOffs(); };
         $("fh").onsubmit = async e => { e.preventDefault(); const m = v => +v.slice(0, 2) * 60 + +v.slice(3, 5); if (!$("hp1").value || !$("hp2").value) return;
           $("saveall").disabled = true; $("fherr").textContent = "";
           try { await api("rent_set_times", { p_token: tok(), p_pickup: m($("hp1").value), p_return: m($("hp2").value) });

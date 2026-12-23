@@ -49,7 +49,7 @@ begin
     raise exception 'Kjo orë sapo u zu.';
   end;
   return '{}';
-end $;
+end $$;
 
 grant execute on function book(text, date, int, uuid, text, text, text, text) to anon, authenticated;
 

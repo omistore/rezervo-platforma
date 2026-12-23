@@ -1,6 +1,16 @@
 // Gjuhët. Teksti shqip është çelësi: T("Kyçu"). Rreshti: "shqip": ["english", "türkçe"].
 (function () {
   const D = {
+    "Prej orës": ["From", "Başlangıç saati"],
+    "Sa zgjat": ["How long", "Ne kadar sürer"],
+    "Gjithë ditën": ["All day", "Tüm gün"],
+    "Ke klient në këtë kohë": ["You have a client at this time", "Bu saatte müşterin var"],
+    "Kjo kohë është bllokuar tashmë.": ["This time is already blocked.", "Bu saat zaten kapalı."],
+    "Bllokimi duhet të mbarojë brenda ditës.": ["The block must end within the same day.", "Kapatma aynı gün içinde bitmeli."],
+    "Kjo orë ka kaluar.": ["This time has passed.", "Bu saat geçti."],
+    "Bllokohet": ["Will be blocked", "Kapatılacak"],
+    "Ke një rezervim në këtë kohë. Anuloje atë së pari ose zgjidh orë tjetër.": ["You have a booking at this time. Cancel it first or choose another time.", "Bu saatte bir randevun var. Önce onu iptal et veya başka saat seç."],
+    "Ke rezervime në këto data. Ato nuk anulohen vetë. Ta shtoj pushimin?": ["You have bookings on these dates. They are not cancelled automatically. Add the time off?", "Bu tarihlerde randevuların var. Otomatik iptal edilmezler. Tatil eklensin mi?"],
     "Llojet e rezervimeve": ["Booking types", "Rezervasyon türleri"],
     "Çfarë biznesi ke?": ["What kind of business do you have?", "Ne tür bir işletmen var?"],
     "Sallon bukurie": ["Beauty salon", "Güzellik salonu"],
@@ -380,6 +390,16 @@
     "Ora e mbarimit duhet të jetë pas fillimit.": ["The end time must be after the start.", "Bitiş saati başlangıçtan sonra olmalı."]
   };
   const DE = {
+    "Prej orës": "Ab",
+    "Sa zgjat": "Wie lange",
+    "Gjithë ditën": "Ganzer Tag",
+    "Ke klient në këtë kohë": "In dieser Zeit hast du einen Kunden",
+    "Kjo kohë është bllokuar tashmë.": "Diese Zeit ist bereits gesperrt.",
+    "Bllokimi duhet të mbarojë brenda ditës.": "Die Sperre muss am selben Tag enden.",
+    "Kjo orë ka kaluar.": "Diese Uhrzeit ist vorbei.",
+    "Bllokohet": "Wird gesperrt",
+    "Ke një rezervim në këtë kohë. Anuloje atë së pari ose zgjidh orë tjetër.": "Zu dieser Zeit hast du eine Buchung. Storniere sie zuerst oder wähle eine andere Zeit.",
+    "Ke rezervime në këto data. Ato nuk anulohen vetë. Ta shtoj pushimin?": "An diesen Tagen hast du Buchungen. Sie werden nicht automatisch storniert. Freie Tage hinzufügen?",
     "Llojet e rezervimeve": "Buchungsarten",
     "Çfarë biznesi ke?": "Was für ein Unternehmen hast du?",
     "Sallon bukurie": "Beautysalon",

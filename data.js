@@ -354,6 +354,9 @@
     add_block(db, { p_token, p_date, p_start, p_end }) {
       const b = db[p_token] || fail("Kyçu sërish.");
       if (p_end <= p_start) fail("Ora e mbarimit duhet të jetë pas fillimit.");
+      const hit = b.bookings.filter(x => x.date === p_date && x.status !== "cancelled" && (!x.is_demo || x.test) && x.start < p_end && p_start < x.start + x.dur);
+      if (hit.some(x => x.kind !== "block")) fail("Ke një rezervim në këtë kohë. Anuloje atë së pari ose zgjidh orë tjetër.");
+      if (hit.length) fail("Kjo kohë është bllokuar tashmë.");
       b.bookings.push({ id: uid(), kind: "block", date: p_date, start: p_start, dur: p_end - p_start });
       return {};
     },
