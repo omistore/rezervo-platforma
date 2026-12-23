@@ -84,7 +84,7 @@
       salon: [{ name: "Kryesore", sw: "#1f4535,#e9d3ae", bg: "#f7f3ec", card: "#fffdf9", soft: "#e9efe4", ink: "#1f2a24", mute: "#5b665f", line: "#ddd2bd", off: "#6f756f", main: "#1f4535", on: "#f7f1e6", price: "#1f4535", font: "Fraunces,Georgia,serif" },
         { ...DARK, name: "Grafit", sw: "#1b1d22,#e8c9a0", main: "#e8c9a0", price: "#e8c9a0" },
         { name: "Pink Sweet", sw: "#a83d6c,#f3bfd2", bg: "#fff3f8", card: "#fffafd", soft: "#fde0eb", ink: "#40202d", mute: "#7a5b6a", line: "#efcfdd", off: "#86697a", main: "#a83d6c", on: "#fff8fb", price: "#a83d6c", font: "Fraunces,Georgia,serif" }],
-      rent: [{ ...DARK, name: "Grafit", sw: "#25282f,#e8602c", main: "#f0703c", price: "#f58a5e" }, { ...DARK, name: "Blu", sw: "#25282f,#3b82f6", main: "#5b9bff", price: "#84b4ff" }, { ...DARK, name: "Jeshile", sw: "#25282f,#2fa56a", main: "#3dbb7b", price: "#62d099" }]
+      rent: [{ ...DARK, name: "Jeshile", sw: "#25282f,#2fa56a", main: "#3dbb7b", price: "#62d099" }, { ...DARK, name: "Blu", sw: "#25282f,#3b82f6", main: "#5b9bff", price: "#84b4ff" }, { ...DARK, name: "Grafit", sw: "#25282f,#e8602c", main: "#f0703c", price: "#f58a5e" }]
     };
     const day = n => { const d = new Date(today() + "T12:00"); d.setDate(d.getDate() + n); return d; };
     const next = [...Array(9)].map((_, i) => day(i + 1)), work = next.filter(d => d.getDay() !== 0).slice(0, 4), span8 = next.slice(0, 8);

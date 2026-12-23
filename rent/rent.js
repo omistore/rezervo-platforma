@@ -103,7 +103,7 @@
     let biz; try { biz = await api("rent_get_business", { p_slug: slug }); } catch (e) { app.innerHTML = hero("Rent a Car", esc(T(e.message))); return; }
     const toBusy = b => b.busy.map(x => ({ carId: x.carId, from: x.from, to: x.to, status: "approved" }));
     CUR_PHOTO = biz.photo || null; CUR_NAME = biz.name;
-    document.documentElement.dataset.rtheme = biz.theme || "graphite";
+    document.documentElement.dataset.rtheme = biz.theme || "green";
     const db = { name: biz.name, closed: biz.closed || [], pickup: biz.pickup, ret: biz.ret, cars: biz.cars.map(c => ({ ...c, price: +c.price, active: true, photos: c.photos || [] })), bookings: toBusy(biz), blocks: [] };
     if (!biz.active) { app.innerHTML = hero(esc(db.name), T("Rezervimet online nuk janë aktive për momentin.")); return; }
     const cars = db.cars.filter(c => c.active);
@@ -252,7 +252,7 @@
     const tok = () => localStorage.getItem(TKEY), PH = {};
     if (!tok()) return auth();
     let page = sessionStorage.getItem("rent_page") || "today", bkFilter = "pending", openCar = null, chatUnread = 0, chatTimer = 0, editCar = null, chatImg = null, calSel = todayS(), calYM = [+todayS().slice(0, 4), +todayS().slice(5, 7) - 1];
-    const refresh = async () => { STORE = await api("rent_owner_data", { p_token: tok() }); STORE.cars.forEach(c => { c.price = +c.price; if (PH[c.id]) c.photos = PH[c.id]; }); CUR_SLUG = STORE.slug; CUR_PHOTO = STORE.photo || null; CUR_NAME = STORE.name; document.documentElement.dataset.rtheme = STORE.theme || "graphite"; };
+    const refresh = async () => { STORE = await api("rent_owner_data", { p_token: tok() }); STORE.cars.forEach(c => { c.price = +c.price; if (PH[c.id]) c.photos = PH[c.id]; }); CUR_SLUG = STORE.slug; CUR_PHOTO = STORE.photo || null; CUR_NAME = STORE.name; document.documentElement.dataset.rtheme = STORE.theme || "green"; };
     /* ---------- Njoftimi për rezervim të ri (punon sa paneli është i hapur) ---------- */
     const baseTitle = document.title.replace(/^\(\d+\) /, ""), alerted = new Set(), pad2 = n => String(n).padStart(2, "0");
     let audio = null, notifOpen = false, notifFresh = [];
@@ -439,7 +439,7 @@
             <div class="identity-copy"><small>${T("Emri i biznesit")}</small><input id="bname" class="identity-name" value="${esc(db.name)}" maxlength="50" autocomplete="organization" aria-label="${T("Emri i biznesit")}"><button class="btn" type="button" id="savename" disabled>${T("Ruaj emrin")}</button><div class="err" id="nameerr"></div></div></div>
           ${db.photo ? `<button class="btn alt" type="button" id="nophoto">${T("Hiq foton")}</button>` : ""}
           <h3 class="rent-h3">${T("Dizajni i faqes")}</h3><p class="hint">${T("Zgjidh si duket faqja jote për klientët.")}</p>
-          <div class="themes">${[["graphite", "Grafit", "#e8602c", "#25282f"], ["blue", "Blu", "#3b82f6", "#25282f"], ["green", "Jeshile", "#2fa56a", "#25282f"]].map(([id, name, c1, c2]) => `<button type="button" data-theme-pick="${id}" aria-pressed="${(db.theme || "graphite") === id}"><i style="background:linear-gradient(135deg,${c1} 60%,${c2} 60%)"></i>${T(name)}</button>`).join("")}</div>
+          <div class="themes">${[["green", "Jeshile", "#2fa56a", "#25282f"], ["blue", "Blu", "#3b82f6", "#25282f"], ["graphite", "Grafit", "#e8602c", "#25282f"]].map(([id, name, c1, c2]) => `<button type="button" data-theme-pick="${id}" aria-pressed="${(db.theme || "green") === id}"><i style="background:linear-gradient(135deg,${c1} 60%,${c2} 60%)"></i>${T(name)}</button>`).join("")}</div>
           <button type="button" class="btn" id="savetheme" disabled>${T("Ruaj dizajnin")}</button>
           <h3 class="rent-h3">${T("Linku yt për bio")}</h3><input id="url" readonly value="${esc(location.origin + "/rent/" + db.slug)}"><button class="btn" id="copy">${T("Kopjo linkun")}</button><a class="btn alt" href="${withLang("?c=" + (CUR_SLUG || ""))}">${T("Hape faqen")}</a>`
       }[page];
@@ -551,9 +551,9 @@
         act("rent_add_block", { p_car: $("bc").value, p_from: f, p_to: t, p_note: $("bn").value.trim() }, "Datat u bllokuan ✓"); };
       app.querySelectorAll("[data-copy]").forEach(el => el.onclick = () => { try { navigator.clipboard.writeText(el.dataset.copy); } catch (e) {} toast(T("U kopjua ✓")); });
       if ($("copy")) $("copy").onclick = () => { $("url").select(); try { navigator.clipboard.writeText($("url").value); } catch (e) { document.execCommand("copy"); } $("copy").textContent = T("U kopjua ✓"); };
-      let pickedTheme = db.theme || "graphite";
+      let pickedTheme = db.theme || "green";
       app.querySelectorAll("[data-theme-pick]").forEach(el => el.onclick = () => { pickedTheme = el.dataset.themePick; document.documentElement.dataset.rtheme = pickedTheme;
-        app.querySelectorAll("[data-theme-pick]").forEach(x => x.setAttribute("aria-pressed", x === el)); $("savetheme").disabled = pickedTheme === (db.theme || "graphite"); });
+        app.querySelectorAll("[data-theme-pick]").forEach(x => x.setAttribute("aria-pressed", x === el)); $("savetheme").disabled = pickedTheme === (db.theme || "green"); });
       if ($("savetheme")) $("savetheme").onclick = () => act("rent_set_theme", { p_theme: pickedTheme }, "Dizajni u ruajt ✓");
       if ($("photo")) $("photo").onchange = async () => { const f = $("photo").files[0]; if (!f || !f.type.startsWith("image/")) return; let u; try { u = await shrink(f); } catch (e) { return alert(T("Kjo foto nuk mund të lexohet.")); } act("rent_set_photo", { p_photo: u }, "Foto u ruajt ✓"); };
       if ($("nophoto")) $("nophoto").onclick = () => act("rent_set_photo", { p_photo: "" }, "Foto u hoq.");
