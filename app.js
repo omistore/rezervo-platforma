@@ -222,6 +222,7 @@
     catch (e) { app.innerHTML = hero(T("Na vjen keq"), esc(T(e.message))); return; }
     let ig = ""; try { ig = igUser(await api("get_instagram", { p_slug: slug })); } catch (e) {}
     let buf = 0; try { buf = Math.max(0, Math.min(120, +(await api("get_buffer", { p_slug: slug })) || 0)); } catch (e) {}
+    let staff = []; try { const r = await api("get_staff", { p_slug: slug }); if (Array.isArray(r)) staff = r; } catch (e) {}
     applyTheme(biz.theme);
     const want = LANG_OF[biz.country];
     if (want && want !== lang && !qs.has("lang") && !saved("rez_lang")) return window.I18N.use(want);
@@ -232,7 +233,8 @@
     const days = [...Array(30)].map((_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); return d; })
       .map(d => ({ d, s: d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) }))
       .filter(x => biz.hours[x.d.getDay()] && !biz.closed.includes(x.s));
-    let svc = null, date = days[0] && days[0].s, time = null, busy = [], req = 0, sending = false;
+    let svc = null, date = days[0] && days[0].s, time = null, busy = [], req = 0, sending = false, stf = null;
+    const elig = () => svc ? staff.filter(x => !Array.isArray(x.services) || x.services.includes(svc.id)) : [];
 
     app.innerHTML = hero(esc(biz.name), T("Rezervo në 3 hapa"), biz.name, biz.photo, true) +
       `<main class="main booking"><div class="wrap">
@@ -241,7 +243,7 @@
       <div class="booking-grid">
       <section class="card" id="c1"><h2><span>1</span>${T("Cilin shërbim dëshironi ta kryeni?")}</h2><div id="svcs"></div><p class="hint">${T("Platforma nuk merr pagesë nga klientët; biznesi i cakton çmimet e shërbimeve dhe paguan abonimin.")}</p></section>
       <section class="card off" id="c2"><h2><span>2</span>${T("Kur dëshironi të vini?")}</h2><div class="body">
-        <div class="days" id="days"></div><div class="hint" id="lbl"></div><div class="slots" id="slots"></div></div></section>
+        <div id="stf"></div><div class="days" id="days"></div><div class="hint" id="lbl"></div><div class="slots" id="slots"></div></div></section>
       <form class="card off" id="c3" novalidate><h2><span>3</span>${T("Emri dhe telefoni")}</h2><div class="body">
         <input id="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
         <input id="nm" autocomplete="name" placeholder="${T("Emri yt")}" maxlength="40">
@@ -265,23 +267,39 @@
         `<button type="button" class="row" data-s="${esc(s.id)}" aria-pressed="${svc === s}"><i class="ico">${ICONS[iconOf(s, i, slug)][1]}</i><span><b>${esc(nameOf(s))}</b>${s.description ? `<small class="service-description">${esc(T(s.description))}</small>` : ""}<small class="dur">${CLOCK}${+s.dur} ${MIN}</small></span><span class="p">${price(s, cur)}</span></button>`).join("")
         : `<p class="hint">${T("Ende nuk ka shërbime.")}</p>`;
       $("days").innerHTML = days.map(x => `<button type="button" class="day" data-d="${x.s}" aria-pressed="${date === x.s}"><small>${DS[x.d.getDay()]}</small><b>${x.d.getDate()}</b><small class="month">${MN[x.d.getMonth()]}</small></button>`).join("");
+      $("stf").innerHTML = staff.length && svc ? `<div class="hint">${T("Punëtori")}</div><div class="days">${[["", T("Çdo punëtor")], ...elig().map(x => [x.id, x.name])].map(([id, nm]) => `<button type="button" class="day" data-st="${esc(id)}" aria-pressed="${(stf || "") === id}"><b>${esc(nm)}</b></button>`).join("")}</div>` : "";
       $("c2").classList.toggle("off", !svc);
       $("c3").classList.toggle("off", !time);
       if (!date) { $("slots").innerHTML = `<div class="hint full">${T("Nuk ka data të lira.")}</div>`; return; }
       if (!svc) return;
       const h = biz.hours[new Date(date + "T12:00").getDay()];
       let out = "", any = false;
-      const isFree = m => m >= h[0] && m + svc.dur <= h[1] && !busy.some(b => b.start < m + svc.dur + buf && m < b.start + b.dur + buf);
-      const starts = new Set();
-      // Orët ecin me hapin e kohëzgjatjes së shërbimit; pas një rezervimi vazhdojnë nga fundi i tij (+buffer).
-      for (let m = h[0]; m + svc.dur <= h[1];) {
-        const hit = busy.find(b => b.start < m + svc.dur + buf && m < b.start + b.dur + buf);
-        if (hit) { m = Math.max(m + 1, hit.start + hit.dur + buf); continue; }
-        starts.add(m);
-        m += svc.dur;
+      const slotSet = (lo, hi, bs) => {
+        const isFree = m => m >= lo && m + svc.dur <= hi && !bs.some(b => b.start < m + svc.dur + buf && m < b.start + b.dur + buf);
+        const set = new Set();
+        // Orët ecin me hapin e kohëzgjatjes së shërbimit; pas një rezervimi vazhdojnë nga fundi i tij (+buffer).
+        for (let m = lo; m + svc.dur <= hi;) {
+          const hit = bs.find(b => b.start < m + svc.dur + buf && m < b.start + b.dur + buf);
+          if (hit) { m = Math.max(m + 1, hit.start + hit.dur + buf); continue; }
+          set.add(m);
+          m += svc.dur;
+        }
+        // Gjithashtu: ora që mbaron pikërisht para rezervimit tjetër (+buffer), që boshllëku të mbushet mirë.
+        bs.forEach(b => { const m = b.start - buf - svc.dur; if (isFree(m)) set.add(m); });
+        return set;
+      };
+      let starts;
+      if (!staff.length) starts = slotSet(h[0], h[1], busy);
+      else {
+        // Me punëtorë: secili ka orarin dhe terminet e veta; një orë ofrohet nëse të paktën një punëtor është i lirë.
+        starts = new Set();
+        const dow = new Date(date + "T12:00").getDay();
+        elig().filter(x => !stf || x.id === stf).forEach(x => {
+          const w = Array.isArray(x.hours) ? x.hours[dow] : h;
+          if (!w) return;
+          slotSet(Math.max(h[0], w[0]), Math.min(h[1], w[1]), busy.filter(b => !b.staff || b.staff === x.id)).forEach(m => starts.add(m));
+        });
       }
-      // Gjithashtu: ora që mbaron pikërisht para rezervimit tjetër (+buffer), që boshllëku të mbushet mirë.
-      busy.forEach(b => { const m = b.start - buf - svc.dur; if (isFree(m)) starts.add(m); });
       [...starts].sort((a, b) => a - b).forEach(m => {
         if (date === today() && m <= nowMin() + 30) return;
         any = true;
@@ -294,7 +312,7 @@
       const mine = ++req;
       $("slots").innerHTML = "";
       if (date && svc) {
-        try { const r = await api("get_busy", { p_slug: slug, p_date: date }); if (mine !== req) return; busy = r; }
+        try { const r = await api(staff.length ? "get_busy2" : "get_busy", { p_slug: slug, p_date: date }); if (mine !== req) return; busy = r; }
         catch (e) { $("slots").innerHTML = `<div class="err full">${esc(T(e.message))}</div>`; return; }
       }
       draw();
@@ -302,7 +320,8 @@
 
     app.querySelector("main").addEventListener("click", e => {
       const b = e.target.closest("button[type=button]"); if (!b) return;
-      if (b.dataset.s) { svc = biz.services.find(s => s.id === b.dataset.s); time = null; draw(); refresh(); }
+      if (b.dataset.s) { svc = biz.services.find(s => s.id === b.dataset.s); time = null; if (stf && !elig().some(x => x.id === stf)) stf = null; draw(); refresh(); }
+      else if ("st" in b.dataset) { stf = b.dataset.st || null; time = null; draw(); }
       else if (b.dataset.d) { date = b.dataset.d; time = null; draw(); refresh(); }
       else if (b.dataset.m) { time = +b.dataset.m; draw(); }
     });
@@ -321,7 +340,7 @@
       if (time === null || $("hp").value || sending) return;
       sending = true; $("go").disabled = true; err.textContent = "";
       try {
-        await api("book", { p_slug: slug, p_date: date, p_start: time, p_service: svc.id, p_name: name, p_phone: phone, p_lang: lang, ...(igv ? { p_instagram: igv } : {}) });
+        await api(staff.length ? "book_staff" : "book", { p_slug: slug, p_date: date, p_start: time, p_service: svc.id, ...(staff.length ? { p_staff: stf } : {}), p_name: name, p_phone: phone, p_lang: lang, ...(igv ? { p_instagram: igv } : {}) });
         app.innerHTML = hero(T("U dërgua ✓"), esc(biz.name)) + `<main class="main"><div class="wrap"><section class="card center">
           <h2 class="mid">${esc(nameOf(svc))}</h2><p>${esc(nice(date))} · <b>${hm(time)}</b></p><p>${T("Mezi presim t'ju takojmë")}, ${esc(name)}!</p><p class="hint">${T("Biznesi do ta konfirmojë rezervimin.")}</p>
           <a class="btn" href="?b=${encodeURIComponent(slug)}${forced}">${T("Rezervim tjetër")}</a></section></div></main>`;
@@ -576,6 +595,7 @@
     catch (e) { sessionStorage.removeItem(TK); return auth(e.message); }
     let ig = ""; try { ig = igUser(await api("get_instagram", { p_slug: b.slug })); } catch (e) {}
     let buf = 0; try { buf = Math.max(0, Math.min(120, +(await api("get_buffer", { p_slug: b.slug })) || 0)); } catch (e) {}
+    let staffList = null; try { const r = await api("owner_staff", { p_token: getT() }); if (Array.isArray(r)) staffList = r; } catch (e) {}
     let chatUnread = 0; try { chatUnread = +(await api("support_thread", { p_token: getT(), p_mark: false })).unread || 0; } catch (e) {}
     const link = location.origin === "null" ? location.href.split("?")[0] : location.origin + location.pathname.replace(/index\.html$/, "");
     // Online (domain real): linku i shkurtër /emri. Lokalisht ose në demo mbetet ?b=emri.
@@ -590,8 +610,19 @@
 
     const STATUS = { pending: "Në pritje", approved: "Aprovuar", cancelled: "Anuluar" };
     const waUrl = x => "https://wa.me/" + wa(x.phone || "") + "?text=" + encodeURIComponent((WA[x.lang] || WA.sq)(x.client, b.name, niceIn(x.lang, x.date), hm(x.start), STATUS[x.status] ? x.status : "pending", x.service));
-    const phoneLink = x => (x.phone ? `<small>📞 <a class="tel" target="_blank" rel="noopener" href="${esc(waUrl(x))}">${esc(x.phone)}</a></small>` : "")
+    const stName = id => { const m = (staffList || []).find(y => y.id === id); return m ? m.name : ""; };
+    const phoneLink = x => (x.staff_id && stName(x.staff_id) ? `<small>👤 ${esc(stName(x.staff_id))}</small>` : "") + (x.phone ? `<small>📞 <a class="tel" target="_blank" rel="noopener" href="${esc(waUrl(x))}">${esc(x.phone)}</a></small>` : "")
       + (igUser(x.instagram) ? `<small>📷 <a class="tel" target="_blank" rel="noopener" href="https://www.instagram.com/${esc(igUser(x.instagram))}/">@${esc(igUser(x.instagram))}</a></small>` : "");
+    const staffCard = (x, i) => {
+      const own = !!(x && Array.isArray(x.hours)), sel = !x || !Array.isArray(x.services) ? null : x.services;
+      const body = `<div class="svc-body"><input data-sf="name" value="${esc(x ? x.name : "")}" maxlength="40" placeholder="${T("Emri i punëtorit")}" aria-label="${T("Emri i punëtorit")}">
+        <label class="hint"><input type="checkbox" data-sf="own" ${own ? "checked" : ""}> ${T("Orar i veçantë (përndryshe si orari i biznesit)")}</label>
+        <div data-sf="hours" ${own ? "" : "hidden"}>${[1, 2, 3, 4, 5, 6, 0].map(d => { const h = own ? x.hours[d] : b.hours[d]; return `<div class="hrow"><label><input type="checkbox" data-sf="on${d}" ${h ? "checked" : ""}> ${DN[d]}</label>${timeSelect("sfo" + i + "_" + d, h ? h[0] : 540)}${timeSelect("sfz" + i + "_" + d, h ? h[1] : 1020)}</div>`; }).join("")}</div>
+        <div class="hint">${T("Shërbimet që i kryen")}</div>
+        ${b.services.map(s => `<label class="hint"><input type="checkbox" data-sf-svc="${esc(s.id)}" ${!sel || sel.includes(s.id) ? "checked" : ""}> ${esc(nameOf(s))}</label>`).join("")}
+        <div class="service-actions"><button type="button" class="chip" data-sfsave="${i}">${T("Ruaj")}</button>${x ? `<button type="button" class="chip service-delete" data-sfdel="${esc(x.id)}">${T("Fshij")}</button>` : ""}</div></div>`;
+      return x ? `<details class="svc" data-sfcard="${i}"><summary><b>${esc(x.name)}</b></summary>${body}</details>` : `<div data-sfcard="n">${body}</div>`;
+    };
     const bookingRow = x => {
       const st = STATUS[x.status] ? x.status : "pending", id = esc(x.id);
       const pend = st === "pending";
@@ -636,7 +667,7 @@
       <section id="notifs"></section>
       <nav class="pnav" aria-label="${T("Menyja")}">${[["seca", "Sot"], ["secb", "Rezervimet"], ["cal", "Kalendari"], ["more", "Më shumë"]].map(([id, t]) => `<button type="button" data-go="${id}"><i aria-hidden="true">${NAV[id]}</i><span>${T(t)}</span>${id === "secb" && pendCount ? `<b class="count">${pendCount}</b>` : ""}${id === "more" && chatUnread ? `<b class="count" data-chatbadge>${chatUnread}</b>` : ""}</button>`).join("")}</nav>
       <button type="button" class="pback" id="pback" data-go="more" hidden>‹ ${T("Më shumë")}</button>
-      <section data-page="more" class="card pmore" id="more"><h2>${T("Më shumë")}</h2>${[["fs", "Shërbimet", "Emri, koha dhe çmimi"], ["fh", "Orari", "Ditët e punës, pushimet, adresa dhe Instagrami"], ["fb", "Blloko orar", "Orë që nuk je i lirë"], ["prof", "Profili", "Emri, fotoja, dizajni dhe linku"], ["chat", "Ndihmë", "Na shkruaj për çdo problem"]].map(([id, t, d]) => `<button type="button" class="mrow" data-go="${id}"><i aria-hidden="true">${NAV[id]}</i><span><b>${T(t)}</b><small>${T(d)}</small></span>${id === "chat" && chatUnread ? `<b class="count" data-chatbadge>${chatUnread}</b>` : ""}<em aria-hidden="true">›</em></button>`).join("")}</section>
+      <section data-page="more" class="card pmore" id="more"><h2>${T("Më shumë")}</h2>${[["fs", "Shërbimet", "Emri, koha dhe çmimi"], ["fh", "Orari", "Ditët e punës, pushimet, adresa dhe Instagrami"], ["fb", "Blloko orar", "Orë që nuk je i lirë"], ...(staffList ? [["fst", "Punëtorët", "Orari dhe shërbimet e secilit"]] : []), ["prof", "Profili", "Emri, fotoja, dizajni dhe linku"], ["chat", "Ndihmë", "Na shkruaj për çdo problem"]].map(([id, t, d]) => `<button type="button" class="mrow" data-go="${id}"><i aria-hidden="true">${NAV[id] || NAV.prof}</i><span><b>${T(t)}</b><small>${T(d)}</small></span>${id === "chat" && chatUnread ? `<b class="count" data-chatbadge>${chatUnread}</b>` : ""}<em aria-hidden="true">›</em></button>`).join("")}</section>
       <section data-page="seca" class="card" id="seca"><p class="hint">${esc(nice(today()))} ${today().slice(0, 4)}</p>
         ${todayPend.length ? `<h2>${T("Presin aprovimin")} <b class="count">${todayPend.length}</b></h2>${todayPend.map(bookingRow).join("")}` : ""}
         ${nextPend.length ? `<button type="button" class="btn alt" id="nextpend">${T("Kërkesa për ditët tjera")}: ${nextPend.length}</button>` : ""}
@@ -716,6 +747,9 @@
         <p class="blk-info" id="bi" role="status" aria-live="polite"></p>
         <button class="btn" id="bgo">${T("Blloko")}</button>
         ${blocks.map(x => `<div class="row"><span><b>${esc(nice(x.date))}</b><small>${hm(x.start)} – ${hm(x.start + x.dur)}</small></span><button type="button" class="chip" data-delb="${esc(x.id)}">${T("Fshij")}</button></div>`).join("")}</form>
+      ${staffList ? `<section data-page="fst" class="card" id="fst"><h2>${T("Punëtorët")}</h2><p class="hint">${T("Shto punëtorët, orarin e secilit dhe shërbimet që i kryejnë. Dy klientë mund ta rezervojnë të njëjtën orë nëse janë dy punëtorë të lirë.")}</p>
+        ${staffList.map((x, i) => staffCard(x, i)).join("")}
+        <details class="svc svc-new"${staffList.length ? "" : " open"}><summary><b>+ ${T("Shto punëtor")}</b></summary>${staffCard(null, "n")}</details></section>` : ""}
       <button data-page="fh" class="btn" id="saveall" form="fh">${T("Ruaj të gjitha ndryshimet")}</button>
       <button data-page="more" class="btn alt" id="out">${T("Dil")}</button><div class="err center" id="err"></div>${note}</div></main>`;
 
@@ -811,7 +845,7 @@
     const showPage = id => {
       try { sessionStorage.setItem("rez_page", id); } catch (e) {}
       app.querySelectorAll("[data-page]").forEach(el => el.hidden = el.dataset.page !== id);
-      const sub = ["fs", "fh", "fb", "prof", "chat"].includes(id);
+      const sub = ["fs", "fh", "fb", "fst", "prof", "chat"].includes(id);
       app.querySelectorAll(".pnav [data-go]").forEach(el => el.setAttribute("aria-pressed", el.dataset.go === (sub ? "more" : id)));
       $("pback").hidden = !sub;
       app.querySelector(".panelx").dataset.at = id;
@@ -824,6 +858,26 @@
     app.querySelectorAll("[data-svc]").forEach(el => el.ontoggle = () => { if (el.open) openSvc = el.dataset.svc; else if (openSvc === el.dataset.svc) openSvc = null; });
     // Një fushë e pavlefshme brenda një shërbimi të mbyllur duhet të hapet, që shfletuesi ta tregojë gabimin.
     $("fs").addEventListener("invalid", e => { const d = e.target.closest("details.svc"); if (d) d.open = true; }, true);
+    if (staffList) {
+      const rows = () => app.querySelectorAll("#fst [data-sfcard]");
+      rows().forEach(card => {
+        const own = card.querySelector('[data-sf="own"]'), hrs = card.querySelector('[data-sf="hours"]');
+        own.onchange = () => { hrs.hidden = !own.checked; };
+      });
+      app.querySelectorAll("[data-sfsave]").forEach(btn => btn.onclick = () => {
+        const i = btn.dataset.sfsave, card = btn.closest("[data-sfcard]"), g = k => card.querySelector('[data-sf="' + k + '"]');
+        const name = g("name").value.trim(); if (!name) return alert(T("Shkruaj emrin e punëtorit."));
+        let hours = null;
+        if (g("own").checked) {
+          hours = [0, 1, 2, 3, 4, 5, 6].map(d => g("on" + d).checked ? [toM($("sfo" + i + "_" + d).value), toM($("sfz" + i + "_" + d).value)] : null);
+          if (hours.some(h => h && !(h[0] < h[1]))) return alert(T("Kontrollo orarin: hapja duhet të jetë para mbylljes."));
+        }
+        const ids = [...card.querySelectorAll("[data-sf-svc]")], on = ids.filter(c => c.checked).map(c => c.dataset.sfSvc);
+        if (!on.length) return alert(T("Zgjidh të paktën një shërbim."));
+        run("staff_save", { p_id: i === "n" ? null : staffList[+i].id, p_name: name, p_hours: hours, p_services: on.length === ids.length ? null : on });
+      });
+      app.querySelectorAll("[data-sfdel]").forEach(btn => btn.onclick = () => { if (confirm(T("Ta fshij këtë punëtor?"))) run("staff_delete", { p_id: btn.dataset.sfdel }); });
+    }
     showPage(sessionStorage.getItem("rez_page") || "seca");
     const bindActs = root => {
       root.querySelectorAll("[data-back]").forEach(el => el.onclick = () => run("set_status", { p_id: el.dataset.back, p_status: "pending" }));
