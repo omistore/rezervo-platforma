@@ -673,7 +673,7 @@
       app.querySelectorAll("[data-copy]").forEach(el => el.onclick = () => { try { navigator.clipboard.writeText(el.dataset.copy); } catch (e) {} toast(T("U kopjua ✓")); });
       if ($("copy")) $("copy").onclick = () => { $("url").select(); try { navigator.clipboard.writeText($("url").value); } catch (e) { document.execCommand("copy"); } $("copy").textContent = T("U kopjua ✓"); };
       let pickedTheme = db.theme || "green";
-      app.querySelectorAll("[data-theme-pick]").forEach(el => el.onclick = () => { pickedTheme = el.dataset.themePick; document.documentElement.dataset.rtheme = pickedTheme;
+      app.querySelectorAll("[data-theme-pick]").forEach(el => el.onclick = () => { pickedTheme = el.dataset.themePick;   // dizajni ndryshon vetëm pasi të shtypet "Ruaj dizajnin"
         app.querySelectorAll("[data-theme-pick]").forEach(x => x.setAttribute("aria-pressed", x === el)); $("savetheme").disabled = pickedTheme === (db.theme || "green"); });
       if ($("savetheme")) $("savetheme").onclick = () => act("rent_set_theme", { p_theme: pickedTheme }, "Dizajni u ruajt ✓");
       if ($("photo")) $("photo").onchange = async () => { const f = $("photo").files[0]; if (!f || !f.type.startsWith("image/")) return; let u; try { u = await shrink(f); } catch (e) { return alert(T("Kjo foto nuk mund të lexohet.")); } act("rent_set_photo", { p_photo: u }, "Foto u ruajt ✓"); };
